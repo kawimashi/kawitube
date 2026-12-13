@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KawiTube</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+    body { background: #0f0f0f; color: #fff; overflow-x: hidden; transition: transform 0.6s ease; }
+    body.flipped { transform: rotate(180deg); }
+    body.hacker { background: #000800; color: #00ff41; font-family: monospace; }
+    body.hacker .card { animation: shake 0.3s infinite; }
+    @keyframes shake { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-2px,2px); } }
+    @keyframes glitch { 0%,100% { filter: none; } 50% { filter: invert(1) hue-rotate(180deg); } }
+    .glitch { animation: glitch 0.35s ease; }
+
+    header {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 12px 20px; background: #0f0f0f; position: sticky; top: 0;
+      border-bottom: 1px solid #272727; z-index: 100; flex-wrap: wrap;
+    }
+    .brand-group { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .logo { font-size: 22px; font-weight: 900; cursor: pointer; display: flex; align-items: center; gap: 5px; user-select: none; }
+    .logo span { background: #ff0055; color: #fff; padding: 2px 8px; border-radius: 6px; font-size: 18px; }
+    
+    .header-tag {
+      background: rgba(255,0,85,0.2); border: 1px solid #ff0055; color: #ff4d88;
+      padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: bold;
+      cursor: pointer; user-select: none; transition: 0.2s;
+    }
+    .header-tag:hover { background: #ff0055; color: #fff; }
+
+    .search-box { display: flex; flex: 1; min-width: 240px; max-width: 520px; }
+    .search-box input {
+      width: 100%; padding: 9px 14px; background: #121212; border: 1px solid #303030;
+      border-radius: 20px 0 0 20px; color: #fff; outline: none;
+    }
+    .search-box button {
+      padding: 9px 16px; background: #222; border: 1px solid #303030; border-left: none;
+      border-radius: 0 20px 20px 0; color: #fff; cursor: pointer; font-weight: bold;
+    }
+
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .s-btn {
+      background: #1f1f1f; border: 1px solid #383838; color: #ccc;
+      padding: 8px 12px; border-radius: 20px; cursor: pointer; font-size: 12px; font-weight: bold;
+    }
+    .s-btn:hover { border-color: #ff0055; color: #fff; }
+
+    .container { max-width: 1280px; margin: 24px auto; padding: 0 20px 60px; }
+    .status { margin-bottom: 16px; color: #aaa; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 20px; }
+    .card { cursor: pointer; transition: 0.2s; }
+    .card:hover { transform: translateY(-4px); }
+
+    .thumb {
+      width: 100%; aspect-ratio: 16/9; border-radius: 12px; background: #fff; color: #000;
+      display: flex; align-items: center; justify-content: center; font-size: 64px;
+      position: relative; overflow: hidden; border: 1px solid #333;
+    }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .dur {
+      position: absolute; bottom: 8px; right: 8px; background: rgba(0,0,0,0.85);
+      color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 12px; font-weight: bold;
+    }
+    .title { font-size: 15px; font-weight: bold; margin: 10px 0 4px; line-height: 1.3; }
+    .meta { font-size: 13px; color: #aaa; display: flex; align-items: center; gap: 4px; }
+    .v-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      background: #aaa; color: #0f0f0f; width: 14px; height: 14px;
+      border-radius: 50%; font-size: 10px; font-weight: 900;
+    }
+
+    .player-view { display: none; }
+    .p-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; }
+    .screen-wrap {
+      width: 100%; aspect-ratio: 16/9; max-height: 550px; background: #000;
+      border-radius: 14px; overflow: hidden; border: 1px solid #272727; position: relative;
+    }
+    .screen-wrap iframe { width: 100%; height: 100%; border: none; }
+    .blackout {
+      display: none; position: absolute; inset: 0; background: #000; z-index: 50;
+      align-items: center; justify-content: center; color: #1a1a1a; font-size: 14px; user-select: none;
+    }
+
+    .caution-btn {
+      background: #ff0055; color: #fff; border: none; padding: 10px 20px; border-radius: 20px;
+      cursor: pointer; font-weight: 900; font-size: 14px; box-shadow: 0 0 12px rgba(255,0,85,0.5);
+    }
+    .caution-btn.warned { background: #1a1a1a; color: #888; border: 1px solid #333; box-shadow: none; }
+
+    .p-title { font-size: 20px; margin: 16px 0 12px; }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; position: relative; min-height: 44px; }
+    .btn { background: #272727; color: #fff; border: none; padding: 10px 16px; border-radius: 20px; cursor: pointer; font-weight: bold; font-size: 13px; }
+    .btn:hover { background: #3f3f3f; }
+    .btn.liked { background: #ff0055; }
+    
+    #dislikeBtn { transition: transform 0.08s ease-out; position: relative; z-index: 20; user-select: none; }
+
+    .dl-box {
+      display: flex; align-items: center; gap: 6px; background: #1c1c1c;
+      padding: 4px 6px 4px 12px; border-radius: 20px; border: 1px solid #333;
+    }
+    .dl-box select { background: transparent; color: #fff; border: none; outline: none; font-weight: bold; cursor: pointer; }
+    .dl-box option { background: #1c1c1c; }
+    .dl-btn { background: #00c853; color: #000; border: none; padding: 6px 14px; border-radius: 16px; font-weight: 900; cursor: pointer; }
+
+    .comments { margin-top: 24px; border-top: 1px solid #272727; padding-top: 16px; }
+    .c-form { display: flex; gap: 10px; margin: 12px 0 20px; }
+    .c-form input { flex: 1; background: transparent; border: none; border-bottom: 1px solid #444; color: #fff; padding: 8px; outline: none; }
+    .c-item { background: #181818; padding: 10px 14px; border-radius: 8px; margin-bottom: 8px; }
+    .c-auth { font-size: 12px; color: #ff4d88; font-weight: bold; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand-group">
+      <div class="logo" onclick="logoClick()">Kawi<span>Tube</span></div>
+      <div class="header-tag" onclick="glitch()">тут был kawimashi</div>
+    </div>
+
+    <div class="search-box">
+      <input type="text" id="qInput" placeholder="Поиск видео на YouTube или вставь ссылку..." onkeydown="if(event.key==='Enter') searchYT()">
+      <button onclick="searchYT()">Найти / Открыть</button>
+    </div>
+
+    <div class="actions">
+      <button class="s-btn" onclick="document.body.classList.toggle('hacker')">взломать сайт</button>
+      <button class="s-btn" onclick="document.body.classList.toggle('flipped')">не нажимай оставь</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div id="homeSec">
+      <div class="status">
+        <span id="statusTxt">Рекомендации KawiTube</span>
+        <button class="s-btn" id="resetBtn" style="display:none;" onclick="renderHome()">Вернуть главную</button>
+      </div>
+      <div id="grid" class="grid"></div>
+    </div>
+
+    <div id="playerView" class="player-view">
+      <div class="p-top">
+        <button class="btn" onclick="goHome()">← Назад на главную</button>
+        <button class="caution-btn" id="cautionBtn" onclick="toggleCaution()">осторожно!</button>
+      </div>
+
+      <div class="screen-wrap">
+        <div id="pContent" style="width:100%; height:100%;"></div>
+        <div class="blackout" id="blackout"><span>[ видео скрыто ]</span></div>
+      </div>
+
+      <h1 class="p-title" id="pTitle">Название видео</h1>
+      <div class="controls">
+        <button class="btn" id="likeBtn" onclick="toggleLike()">👍 Лайк (<span id="likeCnt">1337</span>)</button>
+        <button class="btn" id="dislikeBtn" onmouseover="runAway(this)" onmousedown="runAway(this)" onclick="return false;">👎 Дизлайк</button>
+        <button class="btn" onclick="alert('Подписка на kawimashi оформлена!')">Подписаться</button>
+        <div class="dl-box" id="dlBox">
+          <span style="font-size:12px; color:#aaa;">Скачать:</span>
+          <select id="fmt">
+            <option value="mp4">MP4</option>
+            <option value="mp3">MP3</option>
+            <option value="wav">WAV</option>
+          </select>
+          <button class="dl-btn" onclick="downloadVid()">⬇ Скачать</button>
+        </div>
+        <a id="extYtLink" href="#" target="_blank" class="btn" style="text-decoration:none; background:#1f1f1f; border:1px solid #333;">↗ Открыть на YouTube</a>
+      </div>
+
+      <div class="comments">
+        <h3>Комментарии</h3>
+        <div class="c-form">
+          <input type="text" id="cInput" placeholder="Написать комментарий..." onkeydown="if(event.key==='Enter') addComm()">
+          <button class="btn" onclick="addComm()">Отправить</button>
+        </div>
+        <div id="cList"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const emojis = ["😈","🤡","💀","👽","👾","🤖","🔥","🗿","🧨","🥶","👁️","⚡"];
+    let curUrl = "", likes = 1337, liked = false, blackout = false, lClicks = 0;
+
+    function buildUrl(host, path) {
+      return ['https:', '', host + path].join('/');
+    }
+
+    function renderHome() {
+      document.getElementById('statusTxt').innerText = 'Рекомендации KawiTube';
+      document.getElementById('resetBtn').style.display = 'none';
+      document.getElementById('qInput').value = '';
+      let html = '';
+      for (let i = 0; i < emojis.length; i++) {
+        const e = emojis[i];
+        const m = Math.floor(Math.random() * 14 + 1);
+        const s = Math.floor(Math.random() * 9);
+        html += `<div class="card" onclick="openYT('DE03k0l2X_c', 'KAWIMASHI НАВАЙБКОДИЛ ХУЙНЮ!', 252)">
+          <div class="thumb"><span>${e}</span><span class="dur">${m}:0${s}</span></div>
+          <div class="title">KAWIMASHI НАВАЙБКОДИЛ ХУЙНЮ!</div>
+          <div class="meta">kawimashi <span class="v-badge">✓</span> • 999K просмотров</div>
+        </div>`;
+      }
+      document.getElementById('grid').innerHTML = html;
+    }
+
+    function parseYtInput(url) {
+      const idMatch = url.match(/(?:youtu\.be\/|v\/|u\/\w\/|embed\/|shorts\/|watch\?v=|&v=)([^#&?]{11})/);
+      if (!idMatch) return null;
+      let startSec = 0;
+      const tMatch = url.match(/[?&](?:t|start)=(\d+)/);
+      if (tMatch) startSec = parseInt(tMatch[1], 10);
+      return { id: idMatch[1], start: startSec };
+    }
+
+    async function searchYT() {
+      const q = document.getElementById('qInput').value.trim();
+      if (!q) return renderHome();
+      
+      const parsed = parseYtInput(q);
+      if (parsed) {
+        return openYT(parsed.id, 'Видео по ссылке (' + parsed.id + ')', parsed.start);
+      }
+
+      const st = document.getElementById('statusTxt');
+      const g = document.getElementById('grid');
+      st.innerText = 'Ищем «' + q + '» на YouTube...';
+      document.getElementById('resetBtn').style.display = 'inline-block';
+      g.innerHTML = 'Загрузка...';
+
+      const hosts = [
+        'pipedapi.kavin.rocks',
+        'pipedapi.tokhmi.xyz',
+        'api.piped.private.coffee',
+        'pipedapi.adminforge.de'
+      ];
+
+      let items = null;
+      for (let i = 0; i < hosts.length; i++) {
+        try {
+          const reqUrl = buildUrl(hosts[i], '/search?q=' + encodeURIComponent(q) + '&filter=videos');
+          const r = await fetch(reqUrl);
+          if (r.ok) {
+            const d = await r.json();
+            if (d.items && d.items.length) { items = d.items; break; }
+          }
+        } catch (e) {}
+      }
+
+      if (!items) {
+        st.innerText = 'Серверы поиска сейчас перегружены. Вставь прямую ссылку на YouTube — она откроется сразу!';
+        g.innerHTML = '';
+        return;
+      }
+
+      st.innerText = 'Результаты: «' + q + '»';
+      let out = '';
+      for (let j = 0; j < items.length; j++) {
+        const it = items[j];
+        if (!it.url) continue;
+        const vid = it.url.split('v=')[1]?.split('&')[0];
+        if (!vid) continue;
+        const safeT = it.title.replace(/['"]/g, '');
+        out += `<div class="card" onclick="openYT('${vid}', '${safeT}', 0)">
+          <div class="thumb" style="background:#000;"><img src="${it.thumbnail}"></div>
+          <div class="title">${it.title}</div>
+          <div class="meta">${it.uploaderName || 'YouTube'}</div>
+        </div>`;
+      }
+      g.innerHTML = out;
+    }
+
+    function openYT(id, title, startSec = 0) {
+      resetPlayer();
+      const timeParam = startSec > 0 ? '&t=' + startSec + 's' : '';
+      curUrl = 'https://youtube.com/watch?v=' + id + timeParam;
+      
+      document.getElementById('homeSec').style.display = 'none';
+      document.getElementById('playerView').style.display = 'block';
+      document.getElementById('dlBox').style.display = 'flex';
+      document.getElementById('pTitle').innerText = title;
+      document.getElementById('extYtLink').href = curUrl;
+
+      const embedUrl = 'https://youtube.com/embed/' + id + '?autoplay=1' + (startSec > 0 ? '&start=' + startSec : '');
+      document.getElementById('pContent').innerHTML = `<iframe src="${embedUrl}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+    }
+
+    function resetPlayer() {
+      blackout = false;
+      document.getElementById('blackout').style.display = 'none';
+      const cb = document.getElementById('cautionBtn');
+      cb.innerText = 'осторожно!';
+      cb.classList.remove('warned');
+      liked = false;
+      likes = Math.floor(Math.random() * 4000 + 500);
+      document.getElementById('likeCnt').innerText = likes;
+      document.getElementById('likeBtn').classList.remove('liked');
+      document.getElementById('dislikeBtn').style.transform = 'translate(0, 0)';
+      document.getElementById('cList').innerHTML = `<div class="c-item"><div class="c-auth">@kawimashi ✓</div>не нажимай на кнопку осторожно! я предупредил</div>`;
+    }
+
+    function toggleCaution() {
+      blackout = !blackout;
+      document.getElementById('blackout').style.display = blackout ? 'flex' : 'none';
+      const cb = document.getElementById('cautionBtn');
+      cb.innerText = blackout ? 'я предупреждал)' : 'осторожно!';
+      cb.classList.toggle('warned', blackout);
+    }
+
+    function downloadVid() {
+      if (!curUrl) return;
+      const f = document.getElementById('fmt').value;
+      alert('Открываю скачивание в формате ' + f.toUpperCase() + '...');
+      window.open(buildUrl('cobalt.tools', '/?u=' + encodeURIComponent(curUrl)), '_blank');
+    }
+
+    function goHome() {
+      document.getElementById('pContent').innerHTML = '';
+      document.getElementById('playerView').style.display = 'none';
+      document.getElementById('homeSec').style.display = 'block';
+    }
+
+    function toggleLike() {
+      liked = !liked;
+      document.getElementById('likeBtn').classList.toggle('liked', liked);
+      document.getElementById('likeCnt').innerText = liked ? likes + 1 : likes;
+    }
+
+    function addComm() {
+      const inp = document.getElementById('cInput');
+      if (!inp.value.trim()) return;
+      document.getElementById('cList').insertAdjacentHTML('afterbegin', `<div class="c-item"><div class="c-auth">@гость</div>${inp.value}</div>`);
+      inp.value = '';
+    }
+
+    function glitch() {
+      document.body.classList.add('glitch');
+      setTimeout(() => document.body.classList.remove('glitch'), 350);
+    }
+
+    function runAway(btn) {
+      const x = (Math.random() > 0.5 ? 1 : -1) * (Math.floor(Math.random() * 180) + 70);
+      const y = (Math.random() > 0.5 ? 1 : -1) * (Math.floor(Math.random() * 90) + 30);
+      btn.style.transform = `translate(${x}px, ${y}px)`;
+    }
+
+    function logoClick() {
+      if (++lClicks >= 5) {
+        lClicks = 0;
+        alert('🚨 KAWIMASHI OS: обнаружен критический уровень вайбкодинга!');
+      } else {
+        goHome();
+      }
+    }
+const customSmileSVG = `
+  <svg viewBox="0 0 200 200" width="110" height="110" >
+    <circle cx="100" cy="100" r="76" fill="none" stroke="#1e1e1e" stroke-width="11"/>
+    <ellipse cx="76" cy="84" rx="8" ry="12" fill="#1e1e1e"/>
+    <ellipse cx="124" cy="84" rx="8" ry="12" fill="#1e1e1e"/>
+    <path d="M 60 116 C 72 150, 128 150, 140 116" fill="none" stroke="#1e1e1e" stroke-width="11" stroke-linecap="round"/>
+  </svg>
+`;
+
+function renderHome() {
+  document.getElementById('statusTxt').innerText = 'Рекомендации KawiTube';
+  document.getElementById('resetBtn').style.display = 'none';
+  document.getElementById('qInput').value = '';
+  let html = '';
+  for (let i = 0; i < 12; i++) {
+    const m = Math.floor(Math.random() * 14 + 1);
+    const s = Math.floor(Math.random() * 9);
+    html += `<div class="card" onclick="openYT('DE03k0l2X_c', 'KAWIMASHI НАВАЙБКОДИЛ ХУЙНЮ!', 252)">
+      <div class="thumb" style="background:#f7f7f7;">${customSmileSVG}<span class="dur">${m}:0${s}</span></div>
+      <div class="title">KAWIMASHI НАВАЙБКОДИЛ ХУЙНЮ!</div>
+      <div class="meta">kawimashi <span class="v-badge">✓</span> • 999K просмотров</div>
+    </div>`;
+  }
+  document.getElementById('grid').innerHTML = html;
+}
+  const searchCache = {};
+
+  async function fetchWithTimeout(url, ms = 2500) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!res.ok) throw new Error('Bad response');
+      return await res.json();
+    } catch (e) {
+      clearTimeout(timer);
+      throw e;
+    }
+  }
+
+  async function searchYT() {
+    const q = document.getElementById('qInput').value.trim();
+    if (!q) return renderHome();
+
+    const parsed = parseYtInput(q);
+    if (parsed) {
+      return openYT(parsed.id, 'Видео по ссылке (' + parsed.id + ')', parsed.start);
+    }
+
+    const st = document.getElementById('statusTxt');
+    const g = document.getElementById('grid');
+    document.getElementById('resetBtn').style.display = 'inline-block';
+
+    if (searchCache[q.toLowerCase()]) {
+      st.innerText = 'Результаты: «' + q + '»';
+      g.innerHTML = searchCache[q.toLowerCase()];
+      return;
+    }
+
+    st.innerText = 'Молниеносный поиск «' + q + '»...';
+    g.innerHTML = '<div style="color:#aaa;">Загрузка...</div>';
+
+    const enc = encodeURIComponent(q);
+    const proto = 'https:' + '//';
+    const endpoints = [
+      { type: 'piped', url: proto + 'pipedapi.kavin.rocks/search?q=' + enc + '&filter=videos' },
+      { type: 'piped', url: proto + 'pipedapi.tokhmi.xyz/search?q=' + enc + '&filter=videos' },
+      { type: 'piped', url: proto + 'api.piped.private.coffee/search?q=' + enc + '&filter=videos' },
+      { type: 'inv', url: proto + 'inv.nadeko.net/api/v1/search?q=' + enc + '&type=video' },
+      { type: 'inv', url: proto + 'invidious.nerdvpn.de/api/v1/search?q=' + enc + '&type=video' }
+    ];
+
+    try {
+      const winner = await Promise.any(
+        endpoints.map(async (ep) => {
+          const data = await fetchWithTimeout(ep.url, 3000);
+          const list = ep.type === 'piped' ? data.items : data;
+          if (!Array.isArray(list) || list.length === 0) throw new Error('Empty');
+          return { type: ep.type, list };
+        })
+      );
+
+      let out = '';
+      for (let j = 0; j < winner.list.length; j++) {
+        const it = winner.list[j];
+        let vid = '', title = '', author = '', thumb = '';
+
+        if (winner.type === 'piped') {
+          if (!it.url) continue;
+          vid = it.url.split('v=')[1]?.split('&')[0];
+          title = it.title || '';
+          author = it.uploaderName || 'YouTube';
+          thumb = it.thumbnail || '';
+        } else {
+          vid = it.videoId;
+          title = it.title || '';
+          author = it.author || 'YouTube';
+          thumb = (it.videoThumbnails && it.videoThumbnails[0]) ? it.videoThumbnails[0].url : '';
+        }
+
+        if (!vid) continue;
+        const safeT = title.replace(/['"]/g, '');
+        out += `<div class="card" onclick="openYT('${vid}', '${safeT}', 0)">
+          <div class="thumb" style="background:#000;"><img src="${thumb}" loading="lazy"></div>
+          <div class="title">${title}</div>
+          <div class="meta">${author}</div>
+        </div>`;
+      }
+
+      searchCache[q.toLowerCase()] = out;
+      st.innerText = 'Результаты: «' + q + '»';
+      g.innerHTML = out;
+    } catch (err) {
+      st.innerText = 'Зеркала поиска не ответили за 3 сек. Вставь прямую ссылку на YouTube — она откроется мгновенно!';
+      g.innerHTML = '';
+    }
+  }
+
+  renderHome();
+  // === ПАСХАЛКА: КНОПКА "НАЖМИ!!!", КОТ + CUPSIZE И ВОЗВРАТ ПО ЛОГО ===
+const logoEl = document.querySelector('.logo');
+if (logoEl) {
+  logoEl.onclick = () => {
+    goHome();
+    renderHome();
+  };
+}
+
+const catStyle = document.createElement('style');
+catStyle.innerHTML = `
+  @keyframes neonBorder {
+    0%, 100% { border-color: #ff0055; box-shadow: 0 0 35px #ff0055; }
+    50% { border-color: #00ff66; box-shadow: 0 0 35px #00ff66; }
+  }
+  #catModalOverlay {
+    display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88);
+    z-index: 99999; align-items: center; justify-content: center; backdrop-filter: blur(6px);
+  }
+  #catModalBox {
+    background: #0d0d0d; border: 3px solid #ff0055; border-radius: 20px;
+    padding: 20px; text-align: center; position: relative;
+    animation: neonBorder 0.7s infinite; width: 360px; max-width: 92vw;
+  }
+  .cat-video-frame {
+    width: 100%; aspect-ratio: 1 / 1; border-radius: 14px; overflow: hidden;
+    background: #000; position: relative; pointer-events: none;
+  }
+  .cat-video-frame iframe {
+    width: 140%; height: 140%; margin-left: -20%; margin-top: -20%; border: none;
+  }
+  #catCaption {
+    font-size: 30px; font-weight: 900; color: #ff0055; margin-top: 14px;
+    letter-spacing: 2px; text-transform: lowercase; text-shadow: 0 0 12px rgba(255,0,85,0.8);
+  }
+  #closeCatBtn {
+    position: absolute; top: -14px; right: -14px; background: #ff0055; color: #fff;
+    border: 2px solid #fff; border-radius: 50%; width: 34px; height: 34px;
+    cursor: pointer; font-weight: 900; font-size: 16px; z-index: 10;
+  }
+`;
+document.head.appendChild(catStyle);
+
+// Кнопка "НАЖМИ!!!" в шапке
+const actionsDiv = document.querySelector('.actions');
+if (actionsDiv) {
+  const pushBtn = document.createElement('button');
+  pushBtn.className = 's-btn';
+  pushBtn.innerText = 'НАЖМИ!!!';
+  pushBtn.style.background = '#ff0055';
+  pushBtn.style.color = '#fff';
+  pushBtn.style.borderColor = '#ff0055';
+  pushBtn.onclick = openCatParty;
+  actionsDiv.prepend(pushBtn);
+}
+
+// Окно с зацикленным котом и фоновой музыкой
+const catModal = document.createElement('div');
+catModal.id = 'catModalOverlay';
+catModal.innerHTML = `
+  <div id="catModalBox">
+    <button id="closeCatBtn" onclick="closeCatParty()">✕</button>
+    <div class="cat-video-frame" id="catMediaContainer"></div>
+    <div id="catCaption">kawimashi!</div>
+  </div>
+`;
+catModal.onclick = (e) => {
+  if (e.target.id === 'catModalOverlay') closeCatParty();
+};
+document.body.appendChild(catModal);
+
+// Стили для плавного появления и закрытия окна
+const smoothModalStyle = document.createElement('style');
+smoothModalStyle.innerHTML = `
+  #catModalOverlay {
+    opacity: 0;
+    transition: opacity 0.35s ease;
+  }
+  #catModalOverlay.active {
+    opacity: 1;
+  }
+  #catModalBox {
+    transform: scale(0.85) translateY(20px);
+    opacity: 0;
+    transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.35s ease;
+  }
+  #catModalOverlay.active #catModalBox {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+`;
+document.head.appendChild(smoothModalStyle);
+
+let isCatPaused = false;
+
+function openCatParty() {
+  isCatPaused = false;
+  const container = document.getElementById('catMediaContainer');
+  container.style.pointerEvents = 'none';
+  container.innerHTML = `
+    <video id="catVideo" src="cat.mp4" autoplay loop muted playsinline preload="auto" style="width:100%; height:100%; object-fit:cover; display:block;"></video>
+    <audio id="catAudio" src="music.mp3" autoplay loop preload="auto"></audio>
+  `;
+
+  let pauseBtn = document.getElementById('pauseCatBtn');
+  if (!pauseBtn) {
+    pauseBtn = document.createElement('button');
+    pauseBtn.id = 'pauseCatBtn';
+    pauseBtn.style.cssText = 'margin-top:10px; background:#222; color:#fff; border:1px solid #ff0055; padding:8px 18px; border-radius:20px; cursor:pointer; font-weight:bold; font-size:14px;';
+    pauseBtn.onclick = toggleCatPause;
+    document.getElementById('catModalBox').appendChild(pauseBtn);
+  }
+  pauseBtn.innerText = '⏸ Пауза';
+
+  const vid = document.getElementById('catVideo');
+  const audio = document.getElementById('catAudio');
+  if (vid) vid.play().catch(() => {});
+  if (audio) audio.play().catch(() => {});
+
+  const overlay = document.getElementById('catModalOverlay');
+  overlay.style.display = 'flex';
+  requestAnimationFrame(() => {
+    overlay.classList.add('active');
+  });
+}
+
+function toggleCatPause() {
+  const vid = document.getElementById('catVideo');
+  const audio = document.getElementById('catAudio');
+  const btn = document.getElementById('pauseCatBtn');
+  isCatPaused = !isCatPaused;
+
+  if (isCatPaused) {
+    if (audio) audio.pause();
+    if (vid) vid.pause();
+    if (btn) btn.innerText = '▶ Продолжить';
+  } else {
+    if (audio) audio.play();
+    if (vid) vid.play();
+    if (btn) btn.innerText = '⏸ Пауза';
+  }
+}
+
+function closeCatParty() {
+  const vid = document.getElementById('catVideo');
+  const audio = document.getElementById('catAudio');
+  if (audio) audio.pause();
+  if (vid) vid.pause();
+
+  const overlay = document.getElementById('catModalOverlay');
+  overlay.classList.remove('active');
+
+  setTimeout(() => {
+    overlay.style.display = 'none';
+    document.getElementById('catMediaContainer').innerHTML = '';
+  }, 350);
+}
+// === КОНТУРНЫЙ СМАЙЛИК KAWIMASHI + ПОЛНЫЙ МОДУЛЬ YOUTUBE И SHORTS ===
+const kawiSmile = `
+  <svg viewBox="0 0 200 200" width="105" height="105">
+    <circle cx="100" cy="100" r="76" fill="none" stroke="#1e1e1e" stroke-width="11"/>
+    <ellipse cx="76" cy="84" rx="8" ry="12" fill="#1e1e1e"/>
+    <ellipse cx="124" cy="84" rx="8" ry="12" fill="#1e1e1e"/>
+    <path d="M 60 116 C 72 150, 128 150, 140 116" fill="none" stroke="#1e1e1e" stroke-width="11" stroke-linecap="round"/>
+  </svg>
+`;
+
+const ytFullStyle = document.createElement('style');
+ytFullStyle.innerHTML = `
+  html, body { overflow-y: auto !important; height: auto !important; }
+  .yt-burger { background: transparent; border: none; color: #fff; font-size: 20px; cursor: pointer; padding: 6px 10px; border-radius: 50%; margin-right: 4px; }
+  .yt-burger:hover { background: #272727; }
+
+  #ytSidebar {
+    position: fixed; top: 58px; left: 0; bottom: 0; width: 220px;
+    background: #0f0f0f; border-right: 1px solid #272727; padding: 12px;
+    z-index: 90; overflow-y: auto; transition: transform 0.25s ease;
+  }
+  #ytSidebar.closed { transform: translateX(-100%); }
+  body.has-sidebar .container { margin-left: 230px; max-width: calc(100% - 250px); }
+  body.sidebar-closed .container { margin-left: auto; max-width: 1280px; }
+
+  .sb-item { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 10px; cursor: pointer; font-size: 14px; color: #f1f1f1; margin-bottom: 4px; user-select: none; }
+  .sb-item:hover, .sb-item.active { background: #272727; font-weight: bold; }
+  .sb-divider { height: 1px; background: #272727; margin: 12px 0; }
+  .sb-title { font-size: 13px; color: #aaa; padding: 4px 12px 8px; font-weight: bold; }
+
+  #ytChips { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 16px; margin-bottom: 10px; scrollbar-width: none; }
+  #ytChips::-webkit-scrollbar { display: none; }
+  .yt-chip { background: #272727; color: #f1f1f1; border: none; padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+  .yt-chip:hover { background: #3f3f3f; }
+  .yt-chip.active { background: #f1f1f1; color: #0f0f0f; }
+
+  /* Секция Shorts снизу на главной странице */
+  #homeShortsShelf { margin-top: 36px; padding-top: 24px; border-top: 2px solid #272727; }
+  .shelf-header { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 900; margin-bottom: 18px; }
+  .shorts-shelf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 16px; }
+  .sh-home-card { cursor: pointer; transition: transform 0.2s; }
+  .sh-home-card:hover { transform: translateY(-4px); }
+  .sh-home-thumb {
+    width: 100%; aspect-ratio: 9 / 16; background: #f7f7f7; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center; position: relative;
+    border: 1px solid #333; overflow: hidden;
+  }
+  .sh-home-thumb svg { width: 95px; height: 95px; }
+  .sh-badge-tag {
+    position: absolute; bottom: 8px; left: 8px; background: rgba(0,0,0,0.85);
+    color: #ff4d88; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 900;
+  }
+
+  /* Двухколоночный режим обычного плеера */
+  .yt-watch-layout { display: flex; gap: 24px; align-items: flex-start; }
+  .yt-watch-main { flex: 1; min-width: 0; }
+  .yt-watch-side { width: 350px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; }
+  .side-card { display: flex; gap: 10px; cursor: pointer; }
+  .side-thumb { width: 145px; aspect-ratio: 16/9; background: #f7f7f7; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .side-thumb svg { width: 48px; height: 48px; }
+
+  /* Вертикальный плеер Shorts */
+  #shortsView { display: none; justify-content: center; align-items: center; gap: 20px; padding: 10px 0 40px; min-height: calc(100vh - 100px); }
+  .shorts-stage { display: flex; align-items: flex-end; gap: 16px; }
+  .shorts-phone { width: 350px; max-width: 85vw; height: 620px; max-height: 76vh; background: #000; border-radius: 18px; overflow: hidden; position: relative; border: 2px solid #272727; }
+  .shorts-phone iframe { width: 100%; height: 100%; border: none; }
+  .shorts-overlay { position: absolute; bottom: 0; left: 0; right: 0; padding: 40px 16px 18px; background: linear-gradient(transparent, rgba(0,0,0,0.92)); pointer-events: none; z-index: 10; }
+  .shorts-author { display: flex; align-items: center; gap: 8px; font-weight: bold; font-size: 14px; margin-bottom: 6px; }
+  .shorts-avatar { width: 30px; height: 30px; border-radius: 50%; background: #ff0055; display: flex; align-items: center; justify-content: center; font-weight: 900; }
+  .shorts-actions { display: flex; flex-direction: column; gap: 14px; align-items: center; }
+  .sh-act-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; color: #fff; cursor: pointer; font-size: 12px; font-weight: bold; }
+  .sh-circle { width: 46px; height: 46px; border-radius: 50%; background: #272727; display: flex; align-items: center; justify-content: center; font-size: 19px; }
+  .sh-act-btn.liked .sh-circle { background: #ff0055; }
+  .shorts-nav { display: flex; flex-direction: column; gap: 12px; }
+  .sh-nav-btn { width: 46px; height: 46px; border-radius: 50%; background: #222; border: 1px solid #383838; color: #fff; font-size: 18px; cursor: pointer; }
+  .sh-nav-btn:hover { background: #ff0055; }
+  .shorts-comments-box { display: none; width: 310px; height: 620px; max-height: 76vh; background: #161616; border: 1px solid #2e2e2e; border-radius: 18px; flex-direction: column; overflow: hidden; }
+  .sh-comm-head { padding: 14px 16px; border-bottom: 1px solid #2a2a2a; font-weight: bold; display: flex; justify-content: space-between; }
+  .sh-comm-list { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .sh-comm-form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid #2a2a2a; }
+  .sh-comm-form input { flex: 1; background: #222; border: 1px solid #383838; border-radius: 16px; padding: 8px 12px; color: #fff; outline: none; }
+
+  @media (max-width: 960px) {
+    #ytSidebar { transform: translateX(-100%); }
+    body.has-sidebar .container { margin-left: auto; max-width: 100%; }
+    .yt-watch-layout { flex-direction: column; }
+    .yt-watch-side { width: 100%; }
+  }
+`;
+document.head.appendChild(ytFullStyle);
+const brandGroup = document.querySelector('.brand-group');
+if (brandGroup && !document.querySelector('.yt-burger')) {
+  const burger = document.createElement('button');
+  burger.className = 'yt-burger';
+  burger.innerText = '☰';
+  burger.onclick = () => {
+    const sb = document.getElementById('ytSidebar');
+    sb.classList.toggle('closed');
+    document.body.classList.toggle('sidebar-closed', sb.classList.contains('closed'));
+  };
+  brandGroup.prepend(burger);
+}
+
+let watchHistory = [];
+const sidebar = document.createElement('aside');
+sidebar.id = 'ytSidebar';
+sidebar.innerHTML = `
+  <div class="sb-item active" onclick="selectSbTab(this, 'home')">🏠 Главная</div>
+  <div class="sb-item" onclick="selectSbTab(this, 'shorts')">⚡ Shorts</div>
+  <div class="sb-item" onclick="selectSbTab(this, 'history')">🕒 История</div>
+  <div class="sb-divider"></div>
+  <div class="sb-title">Подписки</div>
+  <div class="sb-item" onclick="selectSbTab(this, 'home')">
+    <span style="background:#ff0055;color:#fff;border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;">K</span>
+    kawimashi ✓
+  </div>
+  <div class="sb-item" onclick="if(typeof openCatParty==='function') openCatParty()">🐱 Танцующий кот</div>
+`;
+document.body.appendChild(sidebar);
+document.body.classList.add('has-sidebar');
+
+const homeSec = document.getElementById('homeSec');
+if (homeSec) {
+  const chipsBar = document.createElement('div');
+  chipsBar.id = 'ytChips';
+  const tags = ['Все', 'KAWIMASHI', 'CUPSIZE', 'FL Studio 808', 'Музыка', 'Roblox', 'Игры'];
+  chipsBar.innerHTML = tags.map((t, i) => `<button class="yt-chip ${i===0?'active':''}" onclick="clickChip(this, '${t}')">${t}</button>`).join('');
+  homeSec.prepend(chipsBar);
+
+  const shelf = document.createElement('div');
+  shelf.id = 'homeShortsShelf';
+  shelf.innerHTML = `
+    <div class="shelf-header"><span style="color:#ff0055;">⚡</span> Shorts</div>
+    <div class="shorts-shelf-grid">
+      ${Array.from({length: 6}).map((_, idx) => `
+        <div class="sh-home-card" onclick="openShortsAt(${idx})">
+          <div class="sh-home-thumb">${kawiSmile}<span class="sh-badge-tag">SHORTS</span></div>
+          <div class="title" style="margin-top:8px;">KAWIMASHI #SHORTS</div>
+          <div class="meta">kawimashi <span class="v-badge">✓</span> • 1.4M просм.</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+  homeSec.appendChild(shelf);
+}
+
+function clickChip(btn, tag) {
+  document.querySelectorAll('.yt-chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  if (tag === 'Все' || tag === 'KAWIMASHI') renderHome();
+  else { document.getElementById('qInput').value = tag; searchYT(); }
+}
+
+const playerView = document.getElementById('playerView');
+if (playerView && !document.querySelector('.yt-watch-layout')) {
+  const mainCol = document.createElement('div');
+  mainCol.className = 'yt-watch-main';
+  while (playerView.firstChild) mainCol.appendChild(playerView.firstChild);
+
+  const sideCol = document.createElement('div');
+  sideCol.className = 'yt-watch-side';
+  sideCol.innerHTML = '<div style="font-weight:bold;font-size:14px;">Следующие видео</div>' +
+    Array.from({length: 5}).map(() => `
+      <div class="side-card" onclick="openYT('DE03k0l2X_c', 'KAWIMASHI НАВАЙБКОДИЛ ХУЙНЮ!', 252)">
+        <div class="side-thumb">${kawiSmile}</div>
+        <div><div style="font-size:13px;font-weight:bold;">KAWIMASHI НАВАЙБКОДИЛ ХУЙНЮ!</div><div class="meta">kawimashi ✓</div></div>
+      </div>
+    `).join('');
+
+  const layout = document.createElement('div');
+  layout.className = 'yt-watch-layout';
+  layout.appendChild(mainCol);
+  layout.appendChild(sideCol);
+  playerView.appendChild(layout);
+}
+
+const origOpenYT = openYT;
+openYT = function(id, title, startSec = 0) {
+  watchHistory = watchHistory.filter(i => i.id !== id);
+  watchHistory.unshift({ id, title, start: startSec });
+  origOpenYT(id, title, startSec);
+};
+const mainContainer = document.querySelector('.container');
+const shortsView = document.createElement('div');
+shortsView.id = 'shortsView';
+shortsView.innerHTML = `
+  <div class="shorts-stage">
+    <div class="shorts-phone">
+      <div id="shPlayerBox" style="width:100%; height:100%;"></div>
+      <div class="shorts-overlay">
+        <div class="shorts-author"><div class="shorts-avatar">K</div><span>kawimashi <span class="v-badge">✓</span></span></div>
+        <div style="font-size:15px;font-weight:900;">KAWIMASHI #SHORTS</div>
+      </div>
+    </div>
+    <div class="shorts-actions">
+      <button class="sh-act-btn" id="shLikeBtn" onclick="toggleShortLike()"><div class="sh-circle">👍</div><span id="shLikeCount">14800</span></button>
+      <button class="sh-act-btn" onmouseover="runAway(this)" onmousedown="runAway(this)" onclick="return false;"><div class="sh-circle">👎</div><span>Дизлайк</span></button>
+      <button class="sh-act-btn" onclick="toggleShortComments()"><div class="sh-circle">💬</div><span id="shCommCount">1</span></button>
+    </div>
+    <div class="shorts-comments-box" id="shCommBox">
+      <div class="sh-comm-head"><span>Комментарии</span><button onclick="toggleShortComments()" style="background:none;border:none;color:#aaa;cursor:pointer;">✕</button></div>
+      <div class="sh-comm-list" id="shCommList"></div>
+      <div class="sh-comm-form"><input type="text" id="shCommInput" placeholder="Коммент..." onkeydown="if(event.key==='Enter') addShortComm()"><button class="btn" onclick="addShortComm()" style="padding:6px 12px;">➤</button></div>
+    </div>
+  </div>
+  <div class="shorts-nav">
+    <button class="sh-nav-btn" onclick="changeShort(-1)">▲</button>
+    <button class="sh-nav-btn" onclick="changeShort(1)">▼</button>
+  </div>
+`;
+if (mainContainer) mainContainer.appendChild(shortsView);
+
+let shortsList = ['nAfnGCEp1UI', 'DE03k0l2X_c', '_4bQACY0TjI', 'jNQXAC9IVRw', 'M7lc1UVf-VE', 'aqz-KE-bpKQ'];
+let currentShortIdx = 0, shortsData = {}, shortsLoaded = false, wheelLock = false;
+
+function getShortState(id) {
+  if (!shortsData[id]) {
+    shortsData[id] = { liked: false, likes: Math.floor(Math.random()*9000+1200), comments: [{ author: '@kawimashi ✓', text: 'официальный шортс на KawiTube 🔥' }] };
+  }
+  return shortsData[id];
+}
+
+function openShortsAt(idx) {
+  currentShortIdx = idx % shortsList.length;
+  openShortsMode();
+}
+
+async function openShortsMode() {
+  document.getElementById('homeSec').style.display = 'none';
+  document.getElementById('playerView').style.display = 'none';
+  document.getElementById('pContent').innerHTML = '';
+  shortsView.style.display = 'flex';
+  renderCurrentShort();
+
+  if (!shortsLoaded) {
+    shortsLoaded = true;
+    const apis = ['pipedapi.kavin.rocks', 'pipedapi.tokhmi.xyz', 'api.piped.private.coffee'];
+    for (let host of apis) {
+      try {
+        const r = await fetch('https://' + host + '/search?q=shorts&filter=videos');
+        if (r.ok) {
+          const d = await r.json();
+          const ids = (d.items || []).map(i => i.url?.split('v=')[1]?.split('&')[0]).filter(Boolean);
+          if (ids.length) { shortsList = [...new Set([...shortsList, ...ids])]; break; }
+        }
+      } catch (e) {}
+    }
+  }
+}
+
+function renderCurrentShort() {
+  const id = shortsList[currentShortIdx];
+  const st = getShortState(id);
+  const embedSrc = 'https://youtube.com/embed/' + id + '?autoplay=1&loop=1&playlist=' + id;
+  document.getElementById('shPlayerBox').innerHTML = '<iframe src="' + embedSrc + '" allow="autoplay; encrypted-media" allowfullscreen></iframe>';
+  document.getElementById('shLikeBtn').classList.toggle('liked', st.liked);
+  document.getElementById('shLikeCount').innerText = st.likes;
+  document.getElementById('shCommCount').innerText = st.comments.length;
+  document.getElementById('shCommList').innerHTML = st.comments.map(c => '<div class="c-item"><div class="c-auth">' + c.author + '</div>' + c.text + '</div>').join('');
+}
+
+function changeShort(dir) {
+  currentShortIdx = (currentShortIdx + dir + shortsList.length) % shortsList.length;
+  renderCurrentShort();
+}
+function toggleShortLike() {
+  const st = getShortState(shortsList[currentShortIdx]);
+  st.liked = !st.liked; st.likes += st.liked ? 1 : -1;
+  document.getElementById('shLikeBtn').classList.toggle('liked', st.liked);
+  document.getElementById('shLikeCount').innerText = st.likes;
+}
+function toggleShortComments() {
+  const b = document.getElementById('shCommBox');
+  b.style.display = b.style.display === 'flex' ? 'none' : 'flex';
+}
+function addShortComm() {
+  const inp = document.getElementById('shCommInput');
+  if (!inp.value.trim()) return;
+  getShortState(shortsList[currentShortIdx]).comments.unshift({ author: '@гость', text: inp.value.trim() });
+  inp.value = ''; renderCurrentShort();
+}
+
+function selectSbTab(el, tab) {
+  document.querySelectorAll('.sb-item').forEach(i => i.classList.remove('active'));
+  el.classList.add('active');
+  if (tab === 'shorts') return openShortsMode();
+  shortsView.style.display = 'none';
+  document.getElementById('shPlayerBox').innerHTML = '';
+  goHome();
+  if (tab === 'home') renderHome();
+  else if (tab === 'history') {
+    document.getElementById('resetBtn').style.display = 'inline-block';
+    document.getElementById('statusTxt').innerText = 'История просмотров (' + watchHistory.length + ')';
+    let histHtml = '';
+    for (let h of watchHistory) {
+      histHtml += '<div class="card" onclick="openYT(\'' + h.id + '\', \'' + h.title.replace(/['"]/g, '') + '\', ' + h.start + ')">' +
+        '<div class="thumb" style="background:#f7f7f7;">' + kawiSmile + '</div>' +
+        '<div class="title">' + h.title + '</div>' +
+        '<div class="meta">Просмотрено недавно</div></div>';
+    }
+    document.getElementById('grid').innerHTML = histHtml || '<div style="color:#aaa;">История пока пуста.</div>';
+  }
+}
+
+const origGoHome = goHome;
+goHome = function() {
+  shortsView.style.display = 'none';
+  document.getElementById('shPlayerBox').innerHTML = '';
+  origGoHome();
+};
+
+shortsView.addEventListener('wheel', (e) => {
+  if (shortsView.style.display !== 'flex' || wheelLock) return;
+  wheelLock = true;
+  changeShort(e.deltaY > 0 ? 1 : -1);
+  setTimeout(() => wheelLock = false, 500);
+});
+document.addEventListener('keydown', (e) => {
+  if (shortsView.style.display === 'flex' && document.activeElement.tagName !== 'INPUT') {
+    if (e.key === 'ArrowDown') changeShort(1);
+    if (e.key === 'ArrowUp') changeShort(-1);
+  }
+});
+
+</script>
+</body>
+</html>
+<script>
+let audioCtx = null, sourceNode = null, bassFilter = null, distortion = null;
+
+function getVid() {
+  return document.getElementById('player') || document.querySelector('video');
+}
+
+function initAudio(vid) {
+  if (audioCtx || !vid) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AC();
+    sourceNode = audioCtx.createMediaElementSource(vid);
+
+    bassFilter = audioCtx.createBiquadFilter();
+    bassFilter.type = 'lowshelf';
+    bassFilter.frequency.value = 110;
+    bassFilter.gain.value = 0;
+
+    distortion = audioCtx.createWaveShaper();
+    distortion.curve = makeDistortionCurve(0);
+
+    sourceNode.connect(bassFilter);
+    bassFilter.connect(distortion);
+    distortion.connect(audioCtx.destination);
+  } catch (e) {
+    console.warn('WebAudio заблокирован браузером, работают скорость и темы:', e);
+    audioCtx = null;
+  }
+}
+
+function makeDistortionCurve(amount) {
+  const n = 44100, curve = new Float32Array(n);
+  for (let i = 0; i < n; ++i) {
+    const x = i * 2 / n - 1;
+    curve[i] = amount === 0 ? x : ((3 + amount) * x * 20 * (Math.PI / 180)) / (Math.PI + amount * Math.abs(x));
+  }
+  return curve;
+}
+
+function setAudioPreset(mode, btn) {
+  const vid = getVid();
+  if (!vid) {
+    alert('На странице не найден тег <video>!');
+    return;
+  }
+
+  document.querySelectorAll('.kawi-bar .kawi-btn').forEach((b, idx) => {
+    if (idx < 6) b.classList.remove('active');
+  });
+  btn.classList.add('active');
+
+  // Применяем скорость и питч (работает вообще для любого видео!)
+  vid.playbackRate = 1.0;
+  if ('preservesPitch' in vid) vid.preservesPitch = true;
+  if ('mozPreservesPitch' in vid) vid.mozPreservesPitch = true;
+  if ('webkitPreservesPitch' in vid) vid.webkitPreservesPitch = true;
+
+  if (mode === 'nightcore') {
+    if ('preservesPitch' in vid) vid.preservesPitch = false;
+    if ('webkitPreservesPitch' in vid) vid.webkitPreservesPitch = false;
+    vid.playbackRate = 1.28;
+  } else if (mode === 'slowed') {
+    if ('preservesPitch' in vid) vid.preservesPitch = false;
+    if ('webkitPreservesPitch' in vid) vid.webkitPreservesPitch = false;
+    vid.playbackRate = 0.82;
+  } else if (mode === 'speedup') {
+    if ('preservesPitch' in vid) vid.preservesPitch = false;
+    if ('webkitPreservesPitch' in vid) vid.webkitPreservesPitch = false;
+    vid.playbackRate = 1.18;
+  }
+
+  // Подключаем басс-буст и перегруз (если видео с твоего сервера)
+  initAudio(vid);
+  if (audioCtx) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    bassFilter.gain.value = 0;
+    distortion.curve = makeDistortionCurve(0);
+    if (mode === 'bass') bassFilter.gain.value = 18;
+    if (mode === 'earrape') {
+      bassFilter.gain.value = 26;
+      distortion.curve = makeDistortionCurve(85);
+    }
+  }
+}
+
+function setTheme(themeClass, btn) {
+  document.body.classList.remove('theme-bw', 'theme-vintage', 'theme-chill');
+  if (themeClass) document.body.classList.add(themeClass);
+
+  document.querySelectorAll('.kawi-bar .kawi-btn').forEach((b, idx) => {
+    if (idx >= 6) b.classList.remove('active');
+  });
+  btn.classList.add('active');
+}
+</script>
+<style>
+ 
+
+      initWebAudio(vid);
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        bassFilter.gain.value = (mode === 'bass') ? 18 : (mode === 'earrape' ? 26 : 0);
+        distortion.curve = makeCurve(mode === 'earrape' ? 85 : 0);
+      }
+    };
+  });
+
+  bar.querySelectorAll('[data-theme]').forEach(btn => {
+    btn.onclick = () => {
+      bar.querySelectorAll('[data-theme]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.documentElement.className = btn.dataset.theme;
+    };
+  });
+});
+</script>
+<script>
+window.addEventListener('load', () => {
+  const vid = document.querySelector('video');
+  const ifr = document.querySelector('iframe');
+
+  if (vid && !vid.crossOrigin) {
+    // Разрешаем браузеру обрабатывать звук и скорость этого <video>
+    const t = vid.currentTime;
+    const playing = !vid.paused;
+    vid.crossOrigin = 'anonymous';
+    vid.load();
+    vid.currentTime = t;
+    if (playing) vid.play();
+  } else if (!vid && ifr) {
+    // Если плеер вставлен через <iframe> (YouTube/VK), браузер блокирует изменение звука снаружи
+    const bar = document.querySelector('.kawi-bar');
+    if (bar) {
+      const warn = document.createElement('div');
+      warn.style.cssText = 'width:100%; color:#ff69b4; font-size:11px; margin-top:4px;';
+      warn.textContent = '⚠ Видео через iframe (YouTube/VK): для Bass Boost и Nightcore загрузи .mp4 файл напрямую в тег <video>!';
+      bar.appendChild(warn);
+    }
+  }
+});
+</script>
+<style>
+  #kawi-cinema-dim {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88);
+    opacity: 0; pointer-events: none; transition: opacity 0.45s ease; z-index: 9000;
+  }
+  body.cinema-on #kawi-cinema-dim { opacity: 1; pointer-events: auto; }
+  .kawi-ambilight-wrap { position: relative; display: inline-block; width: 100%; }
+  body.cinema-on .kawi-ambilight-wrap,
+  body.cinema-on .kawi-bar { position: relative; z-index: 9500 !important; }
+  #kawi-ambilight-glow {
+    position: absolute; inset: -18px; width: calc(100% + 36px); height: calc(100% + 36px);
+    filter: blur(42px) saturate(180%) brightness(1.25);
+    opacity: 0; pointer-events: none; transition: opacity 0.5s ease; z-index: -1; border-radius: 16px;
+  }
+  body.cinema-on #kawi-ambilight-glow { opacity: 0.92; }
+</style>
+
+<script>
+window.addEventListener('load', () => {
+  const vid = document.querySelector('video');
+  const bar = document.querySelector('.kawi-bar');
+  if (!vid || !bar) return;
+
+  // Затемнение всего фона вокруг плеера (клик по темноте выключает кинотеатр)
+  const dim = document.createElement('div');
+  dim.id = 'kawi-cinema-dim';
+  dim.onclick = () => toggleCinema(false);
+  document.body.appendChild(dim);
+
+  // Оборачиваем видео и ставим под него живой размытый канвас подсветки
+  const wrap = document.createElement('div');
+  wrap.className = 'kawi-ambilight-wrap';
+  vid.parentNode.insertBefore(wrap, vid);
+  wrap.appendChild(vid);
+
+  const glowCanvas = document.createElement('canvas');
+  glowCanvas.id = 'kawi-ambilight-glow';
+  glowCanvas.width = 32;
+  glowCanvas.height = 18;
+  wrap.insertBefore(glowCanvas, vid);
+  const gCtx = glowCanvas.getContext('2d');
+
+  // Добавляем кнопку CINEMA в твою панель инструментов
+  const sep = document.createElement('div');
+  sep.className = 'kawi-sep';
+  bar.appendChild(sep);
+
+  const cinemaBtn = document.createElement('button');
+  cinemaBtn.className = 'kawi-btn';
+  cinemaBtn.textContent = 'CINEMA (AMBILIGHT)';
+  bar.appendChild(cinemaBtn);
+
+  let cinemaActive = false;
+  let glowTimer = null;
+
+  function toggleCinema(forceState) {
+    cinemaActive = (typeof forceState === 'boolean') ? forceState : !cinemaActive;
+    document.body.classList.toggle('cinema-on', cinemaActive);
+    cinemaBtn.classList.toggle('active', cinemaActive);
+
+    if (cinemaActive) {
+      glowTimer = setInterval(() => {
+        if (!vid.paused && !vid.ended) {
+          try { gCtx.drawImage(vid, 0, 0, glowCanvas.width, glowCanvas.height); } catch (e) {}
+        }
+      }, 65);
+    } else {
+      clearInterval(glowTimer);
+    }
+  }
+
+  cinemaBtn.onclick = () => toggleCinema();
+});
+</script>
+<script>
+setTimeout(() => {
+  const bar = document.querySelector('.kawi-bar');
+  const vid = document.querySelector('video');
+  if (!bar || !vid || bar.querySelector('[data-cinema]')) return;
+
+  const sep = document.createElement('div');
+  sep.className = 'kawi-sep';
+  bar.appendChild(sep);
+
+  const btn = document.createElement('button');
+  btn.className = 'kawi-btn';
+  btn.dataset.cinema = '1';
+  btn.textContent = 'CINEMA (AMBILIGHT)';
+  bar.appendChild(btn);
+
+  let dim = document.getElementById('kawi-cinema-dim');
+  if (!dim) {
+    dim = document.createElement('div');
+    dim.id = 'kawi-cinema-dim';
+    document.body.appendChild(dim);
+  }
+
+  let wrap = vid.closest('.kawi-ambilight-wrap');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.className = 'kawi-ambilight-wrap';
+    vid.parentNode.insertBefore(wrap, vid);
+    wrap.appendChild(vid);
+  }
+
+  let glow = document.getElementById('kawi-ambilight-glow');
+  if (!glow) {
+    glow = document.createElement('canvas');
+    glow.id = 'kawi-ambilight-glow';
+    glow.width = 32;
+    glow.height = 18;
+    wrap.insertBefore(glow, vid);
+  }
+  const gCtx = glow.getContext('2d');
+
+  let active = false, timer = null;
+  function setCinema(state) {
+    active = state;
+    document.body.classList.toggle('cinema-on', active);
+    btn.classList.toggle('active', active);
+    if (active) {
+      timer = setInterval(() => {
+        if (!vid.paused && !vid.ended) {
+          try { gCtx.drawImage(vid, 0, 0, 32, 18); } catch (e) {}
+        }
+      }, 65);
+    } else {
+      clearInterval(timer);
+    }
+  }
+
+  dim.onclick = () => setCinema(false);
+  btn.onclick = () => setCinema(!active);
+}, 500);
+</script>
+<style>
+  /* Темы оформления */
+  html.theme-bw { filter: grayscale(100%) contrast(120%); }
+  html.theme-vintage { filter: sepia(50%) contrast(95%) brightness(92%); }
+  html.theme-chill { filter: hue-rotate(25deg) saturate(120%); }
+
+  /* Боковая вкладка "Темы" слева */
+  #kawi-side-themes {
+    position: fixed; left: 0; top: 50%; transform: translateY(-50%);
+    z-index: 9800; display: flex; align-items: center; font-family: monospace;
+  }
+  #kawi-side-toggle {
+    background: #141418; color: #ff1493; border: 2px solid #ff1493; border-left: none;
+    padding: 12px 8px; writing-mode: vertical-rl; text-orientation: upright;
+    font-weight: bold; cursor: pointer; border-radius: 0 8px 8px 0; letter-spacing: 2px;
+  }
+  #kawi-side-drawer {
+    background: #141418; border: 2px solid #ff1493; border-left: none;
+    padding: 10px; display: none; flex-direction: column; gap: 6px;
+    border-radius: 0 8px 8px 0; box-shadow: 4px 0 20px rgba(0,0,0,0.8);
+  }
+  #kawi-side-themes.open #kawi-side-drawer { display: flex; }
+
+  .kawi-btn {
+    background: #1f1f26; color: #fff; border: 1px solid #444;
+    padding: 7px 14px; cursor: pointer; font-weight: bold; font-family: monospace;
+  }
+  .kawi-btn:hover { border-color: #ff1493; color: #ff1493; }
+  .kawi-btn.active { background: #ff1493; color: #000; border-color: #ff1493; }
+
+  /* Режим Кинотеатр + Ambilight */
+  #kawi-cinema-dim {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.9);
+    opacity: 0; pointer-events: none; transition: opacity 0.4s ease; z-index: 9000;
+  }
+  body.cinema-on #kawi-cinema-dim { opacity: 1; pointer-events: auto; }
+  .kawi-ambilight-wrap { position: relative; display: block; width: 100%; }
+  body.cinema-on .kawi-ambilight-wrap,
+  body.cinema-on #kawi-cinema-row { position: relative; z-index: 9500 !important; }
+  #kawi-ambilight-glow {
+    position: absolute; inset: -16px; width: calc(100% + 32px); height: calc(100% + 32px);
+    filter: blur(40px) saturate(180%) brightness(1.25);
+    opacity: 0; pointer-events: none; transition: opacity 0.5s ease; z-index: -1; border-radius: 14px;
+  }
+  body.cinema-on #kawi-ambilight-glow { opacity: 0.92; }
+  #kawi-cinema-row { margin-top: 10px; display: flex; justify-content: flex-end; }
+</style>
+
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+  // Удаляем старую верхнюю панель, если она осталась в коде
+  document.querySelectorAll('.kawi-bar').forEach(el => el.remove());
+
+  // 1. Создаем вкладку "Темы" на левой боковой панели
+  const side = document.createElement('div');
+  side.id = 'kawi-side-themes';
+  side.innerHTML = `
+    <div id="kawi-side-drawer">
+      <button class="kawi-btn active" data-theme="">DEFAULT</button>
+      <button class="kawi-btn" data-theme="theme-bw">Ч/Б</button>
+      <button class="kawi-btn" data-theme="theme-vintage">ВИНТАЖ</button>
+      <button class="kawi-btn" data-theme="theme-chill">CHILL</button>
+    </div>
+    <button id="kawi-side-toggle">ТЕМЫ</button>
+  `;
+  document.body.appendChild(side);
+
+  document.getElementById('kawi-side-toggle').onclick = () => side.classList.toggle('open');
+
+  side.querySelectorAll('[data-theme]').forEach(btn => {
+    btn.onclick = () => {
+      side.querySelectorAll('[data-theme]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.documentElement.className = btn.dataset.theme;
+    };
+  });
+
+  // 2. Создаем кнопку Кинотеатр + Ambilight прямо под видео
+  setTimeout(() => {
+    const vid = document.querySelector('video');
+    if (!vid) return;
+
+    const dim = document.createElement('div');
+    dim.id = 'kawi-cinema-dim';
+    document.body.appendChild(dim);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'kawi-ambilight-wrap';
+    vid.parentNode.insertBefore(wrap, vid);
+    wrap.appendChild(vid);
+
+    const glow = document.createElement('canvas');
+    glow.id = 'kawi-ambilight-glow';
+    glow.width = 32;
+    glow.height = 18;
+    wrap.insertBefore(glow, vid);
+    const gCtx = glow.getContext('2d');
+
+    const row = document.createElement('div');
+    row.id = 'kawi-cinema-row';
+    const cBtn = document.createElement('button');
+    cBtn.className = 'kawi-btn';
+    cBtn.textContent = 'КИНОТЕАТР (AMBILIGHT)';
+    row.appendChild(cBtn);
+    wrap.parentNode.insertBefore(row, wrap.nextSibling);
+
+    let active = false, timer = null;
+    function setCinema(state) {
+      active = state;
+      document.body.classList.toggle('cinema-on', active);
+      cBtn.classList.toggle('active', active);
+      if (active) {
+        timer = setInterval(() => {
+          if (!vid.paused && !vid.ended) {
+            try { gCtx.drawImage(vid, 0, 0, 32, 18); } catch (e) {}
+          }
+        }, 65);
+      } else {
+        clearInterval(timer);
+      }
+    }
+
+    dim.onclick = () => setCinema(false);
+    cBtn.onclick = () => setCinema(!active);
+  }, 300);
+});
+</script>
