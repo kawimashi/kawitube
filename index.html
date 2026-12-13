@@ -1360,3 +1360,112 @@ window.addEventListener('DOMContentLoaded', () => {
   }, 300);
 });
 </script>
+<style>
+  #kawi-yt-hub {
+    background: #141418; border: 2px solid #ff1493; border-radius: 8px;
+    padding: 12px; margin: 14px auto; max-width: 900px; font-family: monospace; color: #fff;
+  }
+  .kawi-yt-row { display: flex; gap: 8px; }
+  #kawi-yt-input {
+    flex: 1; background: #0d0d10; border: 1px solid #444; color: #fff;
+    padding: 8px 12px; border-radius: 4px; font-family: monospace; outline: none;
+  }
+  #kawi-yt-input:focus { border-color: #ff1493; }
+  #kawi-yt-screen {
+    position: relative; width: 100%; aspect-ratio: 16 / 9; margin-top: 12px;
+    background: #000; border-radius: 6px; overflow: hidden; display: none;
+    transition: box-shadow 0.4s ease;
+  }
+  body.cinema-on #kawi-yt-screen {
+    z-index: 9500 !important;
+    box-shadow: 0 0 65px rgba(255, 20, 147, 0.55);
+  }
+  #kawi-yt-screen iframe { width: 100%; height: 100%; border: none; }
+  #kawi-yt-list {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;
+  }
+  .kawi-saved-item {
+    background: #1f1f26; border: 1px solid #333; padding: 5px 10px;
+    border-radius: 4px; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px;
+  }
+  .kawi-saved-item:hover { border-color: #ff1493; }
+  .kawi-del { color: #ff4d4d; font-weight: bold; margin-left: 4px; }
+</style>
+
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+  const hub = document.createElement('div');
+  hub.id = 'kawi-yt-hub';
+  hub.innerHTML = `
+    <div class="kawi-yt-row">
+      <input id="kawi-yt-input" type="text" placeholder="Вставь ссылку на YouTube (watch, youtu.be, shorts) и жми Enter...">
+      <button class="kawi-btn" id="kawi-yt-go">СМОТРЕТЬ</button>
+    </div>
+    <div id="kawi-yt-screen"></div>
+    <div id="kawi-yt-list"></div>
+  `;
+
+  const mainTarget = document.querySelector('.kawi-ambilight-wrap') || document.querySelector('video') || document.body.firstElementChild;
+  mainTarget.parentNode.insertBefore(hub, mainTarget);
+
+  const input = document.getElementById('kawi-yt-input');
+  const screen = document.getElementById('kawi-yt-screen');
+  const listEl = document.getElementById('kawi-yt-list');
+
+  let savedVideos = JSON.parse(localStorage.getItem('kawitube_history') || '[]');
+
+  function extractYTId(url) {
+    const reg = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
+    const match = url.match(reg);
+    return match ? match[1] : null;
+  }
+
+  function playYT(id, save = true) {
+    const localVid = document.querySelector('.kawi-ambilight-wrap') || document.querySelector('video');
+    if (localVid) localVid.style.display = 'none';
+
+    screen.style.display = 'block';
+    screen.innerHTML = `<iframe src="https://youtube-nocookie.com{id}?autoplay=1&rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
+
+    if (save && !savedVideos.includes(id)) {
+      savedVideos.unshift(id);
+      if (savedVideos.length > 15) savedVideos.pop();
+      localStorage.setItem('kawitube_history', JSON.stringify(savedVideos));
+      renderList();
+    }
+  }
+
+  function renderList() {
+    listEl.innerHTML = '';
+    savedVideos.forEach(id => {
+      const chip = document.createElement('div');
+      chip.className = 'kawi-saved-item';
+      chip.innerHTML = `<span class="kawi-play-lbl">▶ ${id}</span><span class="kawi-del">×</span>`;
+      chip.querySelector('.kawi-play-lbl').onclick = () => playYT(id, false);
+      chip.querySelector('.kawi-del').onclick = (e) => {
+        e.stopPropagation();
+        savedVideos = savedVideos.filter(x => x !== id);
+        localStorage.setItem('kawitube_history', JSON.stringify(savedVideos));
+        renderList();
+      };
+      listEl.appendChild(chip);
+    });
+  }
+
+  function handleInput() {
+    const id = extractYTId(input.value.trim());
+    if (!id) {
+      input.style.borderColor = '#ff1744';
+      return;
+    }
+    input.style.borderColor = '#ff1493';
+    input.value = '';
+    playYT(id, true);
+  }
+
+  document.getElementById('kawi-yt-go').onclick = handleInput;
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleInput(); });
+
+  renderList();
+});
+</script>
