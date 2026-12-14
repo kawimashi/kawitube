@@ -112,9 +112,225 @@
     .c-auth { font-size: 12px; color: #ff4d88; font-weight: bold; margin-bottom: 4px; }
   </style>
 </head>
+<style>
+  .kawi-yt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; margin-top: 12px; }
+  .kawi-card { background: #1a1a22; border: 1px solid #333; border-radius: 6px; overflow: hidden; cursor: pointer; position: relative; transition: 0.15s; }
+  .kawi-card:hover { border-color: #ff1493; transform: translateY(-2px); }
+  .kawi-card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; background: #000; }
+  .kawi-card-title { padding: 6px 8px; font-size: 11px; color: #eee; line-height: 1.25; }
+  .kawi-card-del { position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.85); color: #ff1744; border: 1px solid #ff1744; border-radius: 4px; padding: 1px 6px; font-size: 11px; font-weight: bold; }
+  #kawi-comments-box { max-width: 900px; margin: 18px auto; padding: 14px; background: #141418; border: 2px solid #ff1493; border-radius: 8px; font-family: monospace; color: #fff; }
+  #kawi-graffiti-pad { background: #0b0b0e; border: 1px dashed #ff1493; border-radius: 6px; cursor: crosshair; touch-action: none; display: block; margin-top: 8px; }
+  .kawi-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+  .kawi-color-dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
+  .kawi-comment-post { background: #1b1b22; border-left: 3px solid #ff1493; padding: 8px 10px; margin-top: 10px; border-radius: 4px; }
+  .kawi-comment-post img { max-width: 100%; border-radius: 4px; margin-top: 6px; border: 1px solid #333; }
+  #kawi-boss-screen { position: fixed; inset: 0; background: #f4f6f9; color: #222; z-index: 99999; display: none; font-family: Arial, sans-serif; padding: 30px; }
+  #kawi-boss-screen.active { display: block; }
+  #kawi-matrix-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 9900; display: none; }
+  body.kawi-glitch-shake { animation: kawiShake 0.25s infinite; }
+  @keyframes kawiShake { 0% { transform: translate(1px, 1px); } 50% { transform: translate(-2px, -1px); } 100% { transform: translate(1px, -2px); } }
+</style>
+
+<script>
+window.addEventListener('load', () => {
+  let hub = document.getElementById('kawi-yt-hub');
+  if (!hub) {
+    hub = document.createElement('div');
+    hub.id = 'kawi-yt-hub';
+    hub.style.cssText = 'background:#141418;border:2px solid #ff1493;border-radius:8px;padding:12px;margin:14px auto;max-width:900px;font-family:monospace;color:#fff;';
+    hub.innerHTML = '<div class="kawi-yt-row" style="display:flex;gap:8px;"><input id="kawi-yt-input" type="text" placeholder="Вставь ссылку на YouTube и жми Enter..." style="flex:1;background:#0d0d10;border:1px solid #444;color:#fff;padding:8px 12px;border-radius:4px;"><button class="kawi-btn" id="kawi-yt-go">СМОТРЕТЬ</button></div><div id="kawi-yt-screen" style="width:100%;aspect-ratio:16/9;margin-top:12px;background:#000;display:none;"></div><div id="kawi-yt-list"></div>';
+    document.body.insertBefore(hub, document.body.firstChild);
+  }
+
+  const row = hub.querySelector('.kawi-yt-row');
+  if (!document.getElementById('kawi-cat-return')) {
+    const catBtn = document.createElement('button');
+    catBtn.id = 'kawi-cat-return';
+    catBtn.className = 'kawi-btn';
+    catBtn.textContent = 'КОТ (MP4)';
+    catBtn.onclick = () => {
+      const scr = document.getElementById('kawi-yt-screen');
+      if (scr) { scr.innerHTML = ''; scr.style.display = 'none'; }
+      const localVid = document.querySelector('.kawi-ambilight-wrap') || document.querySelector('video');
+      if (localVid) localVid.style.display = 'block';
+    };
+    row.appendChild(catBtn);
+  }
+
+  const listEl = document.getElementById('kawi-yt-list');
+  listEl.className = 'kawi-yt-grid';
+  let richHistory = JSON.parse(localStorage.getItem('kawitube_rich_history') || '[]');
+
+  function playRichYT(id, save) {
+    const localVid = document.querySelector('.kawi-ambilight-wrap') || document.querySelector('video');
+    if (localVid) localVid.style.display = 'none';
+    const scr = document.getElementById('kawi-yt-screen');
+    scr.style.display = 'block';
+    scr.innerHTML = '<iframe style="width:100%;height:100%;border:none;" src="https://youtube-nocookie.com' + id + '?autoplay=1&rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>';
+
+    if (save) {
+      let title = 'YouTube (' + id + ')';
+      richHistory = richHistory.filter(x => x.id !== id);
+      richHistory.unshift({ id: id, title: title });
+      if (richHistory.length > 12) richHistory.pop();
+      localStorage.setItem('kawitube_rich_history', JSON.stringify(richHistory));
+      renderRichCards();
+
+      fetch('https://noembed.com' + id)
+        .then(r => r.json())
+        .then(d => {
+          if (d && d.title) {
+            const found = richHistory.find(x => x.id === id);
+            if (found) {
+              found.title = d.title;
+              localStorage.setItem('kawitube_rich_history', JSON.stringify(richHistory));
+              renderRichCards();
+            }
+          }
+        }).catch(() => {});
+    }
+  }
+
+  function renderRichCards() {
+    listEl.innerHTML = '';
+    richHistory.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'kawi-card';
+      card.innerHTML = '<img src="https://ytimg.com' + item.id + '/mqdefault.jpg"><div class="kawi-card-title">' + item.title + '</div><span class="kawi-card-del">×</span>';
+      card.onclick = () => playRichYT(item.id, false);
+      card.querySelector('.kawi-card-del').onclick = (e) => {
+        e.stopPropagation();
+        richHistory = richHistory.filter(x => x.id !== item.id);
+        localStorage.setItem('kawitube_rich_history', JSON.stringify(richHistory));
+        renderRichCards();
+      };
+      listEl.appendChild(card);
+    });
+  }
+
+  const inp = document.getElementById('kawi-yt-input');
+  const goBtn = document.getElementById('kawi-yt-go');
+  const launch = () => {
+    const m = inp.value.trim().match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+    if (m) { inp.value = ''; playRichYT(m[1], true); }
+  };
+  goBtn.onclick = launch;
+  inp.onkeydown = (e) => { if (e.key === 'Enter') launch(); };
+  renderRichCards();
+});
+</script>
+<script>
+window.addEventListener('load', () => {
+  if (document.getElementById('kawi-comments-box')) return;
+
+  const cBox = document.createElement('div');
+  cBox.id = 'kawi-comments-box';
+  cBox.innerHTML = '<div style="color:#ff1493;font-weight:bold;font-size:13px;">СТЕНА КОММЕНТОВ И ГРАФФИТИ</div><div style="display:flex;gap:8px;margin-top:8px;"><input id="kawi-comm-text" type="text" placeholder="Напиши коммент или нарисуй граффити ниже..." style="flex:1;background:#0d0d10;border:1px solid #444;color:#fff;padding:7px 10px;border-radius:4px;"><button class="kawi-btn" id="kawi-comm-send">ОТПРАВИТЬ</button></div><div class="kawi-tools"><span style="font-size:11px;color:#aaa;">Цвет:</span><div class="kawi-color-dot" style="background:#ff1493;" data-col="#ff1493"></div><div class="kawi-color-dot" style="background:#00e5ff;" data-col="#00e5ff"></div><div class="kawi-color-dot" style="background:#39ff14;" data-col="#39ff14"></div><div class="kawi-color-dot" style="background:#ffffff;" data-col="#ffffff"></div><button class="kawi-btn" id="kawi-pad-clear" style="padding:3px 8px;font-size:11px;">ОЧИСТИТЬ</button></div><canvas id="kawi-graffiti-pad" width="420" height="120"></canvas><div id="kawi-comm-feed"></div>';
+  document.body.appendChild(cBox);
+
+  const pad = document.getElementById('kawi-graffiti-pad');
+  const pCtx = pad.getContext('2d');
+  let drawing = false, brushColor = '#ff1493', hasDrawn = false;
+
+  cBox.querySelectorAll('.kawi-color-dot').forEach(d => d.onclick = () => brushColor = d.dataset.col);
+  document.getElementById('kawi-pad-clear').onclick = () => { pCtx.clearRect(0, 0, pad.width, pad.height); hasDrawn = false; };
+
+  function getPos(e) {
+    const r = pad.getBoundingClientRect();
+    const cx = e.touches ? e.touches[0].clientX : e.clientX;
+    const cy = e.touches ? e.touches[0].clientY : e.clientY;
+    return { x: cx - r.left, y: cy - r.top };
+  }
+  pad.onmousedown = pad.ontouchstart = (e) => { drawing = true; hasDrawn = true; const p = getPos(e); pCtx.beginPath(); pCtx.moveTo(p.x, p.y); };
+  pad.onmousemove = pad.ontouchmove = (e) => {
+    if (!drawing) return;
+    const p = getPos(e);
+    pCtx.strokeStyle = brushColor; pCtx.lineWidth = 3; pCtx.lineCap = 'round';
+    pCtx.lineTo(p.x, p.y); pCtx.stroke();
+  };
+  window.addEventListener('mouseup', () => drawing = false);
+  window.addEventListener('touchend', () => drawing = false);
+
+  let savedPosts = JSON.parse(localStorage.getItem('kawitube_posts') || '[]');
+  function renderPosts() {
+    const feed = document.getElementById('kawi-comm-feed');
+    feed.innerHTML = '';
+    savedPosts.forEach((post, idx) => {
+      const div = document.createElement('div');
+      div.className = 'kawi-comment-post';
+      div.innerHTML = '<div style="display:flex;justify-content:space-between;font-size:11px;color:#ff1493;"><span>@kawimashi // ' + post.time + '</span><span style="cursor:pointer;color:#ff4d4d;" data-del="' + idx + '">[удалить]</span></div>' + (post.text ? '<div style="margin-top:4px;font-size:13px;">' + post.text + '</div>' : '') + (post.img ? '<img src="' + post.img + '">' : '');
+      div.querySelector('[data-del]').onclick = () => { savedPosts.splice(idx, 1); localStorage.setItem('kawitube_posts', JSON.stringify(savedPosts)); renderPosts(); };
+      feed.appendChild(div);
+    });
+  }
+
+  document.getElementById('kawi-comm-send').onclick = () => {
+    const txt = document.getElementById('kawi-comm-text').value.trim();
+    if (!txt && !hasDrawn) return;
+    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    savedPosts.unshift({ text: txt, img: hasDrawn ? pad.toDataURL('image/png') : null, time: now });
+    localStorage.setItem('kawitube_posts', JSON.stringify(savedPosts));
+    document.getElementById('kawi-comm-text').value = '';
+    pCtx.clearRect(0, 0, pad.width, pad.height);
+    hasDrawn = false;
+    renderPosts();
+  };
+  renderPosts();
+
+  const boss = document.createElement('div');
+  boss.id = 'kawi-boss-screen';
+  boss.innerHTML = '<h2 style="margin-top:0;color:#1a73e8;">Электронный дневник — Геометрия</h2><p><b>Тема урока:</b> Длина окружности C = 2πR, площадь круга S = πR².</p><p style="color:#666;font-size:12px;">Нажми клавишу <b>B</b> (или <b>И</b>), чтобы вернуться обратно.</p>';
+  document.body.appendChild(boss);
+
+  const mCanvas = document.createElement('canvas');
+  mCanvas.id = 'kawi-matrix-canvas';
+  document.body.appendChild(mCanvas);
+  const mCtx = mCanvas.getContext('2d');
+  let mActive = false, mTimer = null, buf = '';
+
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    buf = (buf + e.key.toLowerCase()).slice(-4);
+    if (buf === 'kawi') {
+      buf = '';
+      mActive = !mActive;
+      mCanvas.style.display = mActive ? 'block' : 'none';
+      document.body.classList.toggle('kawi-glitch-shake', mActive);
+      if (mActive) {
+        mCanvas.width = window.innerWidth; mCanvas.height = window.innerHeight;
+        const drops = Array(Math.floor(mCanvas.width / 16)).fill(1);
+        mTimer = setInterval(() => {
+          mCtx.fillStyle = 'rgba(0,0,0,0.08)';
+          mCtx.fillRect(0, 0, mCanvas.width, mCanvas.height);
+          mCtx.fillStyle = '#ff1493';
+          mCtx.font = '15px monospace';
+          for (let i = 0; i < drops.length; i++) {
+            mCtx.fillText('KAWI66601'[Math.floor(Math.random() * 9)], i * 16, drops[i] * 16);
+            if (drops[i] * 16 > mCanvas.height && Math.random() > 0.975) drops[i] = 0;
+            drops[i]++;
+          }
+        }, 45);
+      } else {
+        clearInterval(mTimer);
+      }
+    }
+    if (e.key.toLowerCase() === 'b' || e.key === 'и') {
+      const on = boss.classList.toggle('active');
+      const v = document.querySelector('video');
+      if (on && v) v.pause();
+    }
+    if (e.key === '/') {
+      e.preventDefault();
+      const inp = document.getElementById('kawi-yt-input');
+      if (inp) inp.focus();
+    }
+  });
+});
+</script>
 <body>
 
-  <header>
+<header>
     <div class="brand-group">
       <div class="logo" onclick="logoClick()">Kawi<span>Tube</span></div>
       <div class="header-tag" onclick="glitch()">тут был kawimashi</div>
@@ -1467,298 +1683,5 @@ window.addEventListener('DOMContentLoaded', () => {
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleInput(); });
 
   renderList();
-});
-</script>
-<style>
-  .kawi-yt-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-    gap: 10px; margin-top: 12px;
-  }
-  .kawi-card {
-    background: #1a1a22; border: 1px solid #333; border-radius: 6px;
-    overflow: hidden; cursor: pointer; position: relative; transition: 0.15s;
-  }
-  .kawi-card:hover { border-color: #ff1493; transform: translateY(-2px); }
-  .kawi-card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; background: #000; }
-  .kawi-card-title {
-    padding: 6px 8px; font-size: 11px; color: #eee; line-height: 1.25;
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  }
-  .kawi-card-del {
-    position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.85);
-    color: #ff1744; border: 1px solid #ff1744; border-radius: 4px;
-    padding: 1px 6px; font-size: 11px; font-weight: bold;
-  }
-  #kawi-comments-box {
-    max-width: 900px; margin: 18px auto; padding: 14px; background: #141418;
-    border: 2px solid #ff1493; border-radius: 8px; font-family: monospace; color: #fff;
-  }
-  #kawi-graffiti-pad {
-    background: #0b0b0e; border: 1px dashed #ff1493; border-radius: 6px;
-    cursor: crosshair; touch-action: none; display: block; margin-top: 8px;
-  }
-  .kawi-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
-  .kawi-color-dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
-  .kawi-comment-post {
-    background: #1b1b22; border-left: 3px solid #ff1493; padding: 8px 10px;
-    margin-top: 10px; border-radius: 4px;
-  }
-  .kawi-comment-post img { max-width: 100%; border-radius: 4px; margin-top: 6px; border: 1px solid #333; }
-  #kawi-boss-screen {
-    position: fixed; inset: 0; background: #f4f6f9; color: #222; z-index: 99999;
-    display: none; font-family: Arial, sans-serif; padding: 30px;
-  }
-  #kawi-boss-screen.active { display: block; }
-  #kawi-matrix-canvas {
-    position: fixed; inset: 0; pointer-events: none; z-index: 9900; display: none;
-  }
-  body.kawi-glitch-shake { animation: kawiShake 0.25s infinite; }
-  @keyframes kawiShake {
-    0% { transform: translate(1px, 1px); }
-    50% { transform: translate(-2px, -1px); }
-    100% { transform: translate(1px, -2px); }
-  }
-</style>
-
-<script>
-window.addEventListener('load', () => {
-  const hub = document.getElementById('kawi-yt-hub');
-  if (!hub) return;
-
-  const row = hub.querySelector('.kawi-yt-row');
-  const catBtn = document.createElement('button');
-  catBtn.className = 'kawi-btn';
-  catBtn.textContent = 'КОТ (MP4)';
-  catBtn.onclick = () => {
-    const scr = document.getElementById('kawi-yt-screen');
-    if (scr) { scr.innerHTML = ''; scr.style.display = 'none'; }
-    const localVid = document.querySelector('.kawi-ambilight-wrap') || document.querySelector('video');
-    if (localVid) localVid.style.display = 'block';
-  };
-  row.appendChild(catBtn);
-
-  const listEl = document.getElementById('kawi-yt-list');
-  listEl.className = 'kawi-yt-grid';
-  let richHistory = JSON.parse(localStorage.getItem('kawitube_rich_history') || '[]');
-
-  window.playRichYT = async function(id, save = true) {
-    const localVid = document.querySelector('.kawi-ambilight-wrap') || document.querySelector('video');
-    if (localVid) localVid.style.display = 'none';
-    const scr = document.getElementById('kawi-yt-screen');
-    scr.style.display = 'block';
-    scr.innerHTML = `<iframe src="https://youtube-nocookie.com{id}?autoplay=1&rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
-
-    if (save) {
-      let title = 'YouTube Video (' + id + ')';
-      try {
-        const r = await fetch(`https://noembed.com{id}`);
-        const data = await r.json();
-        if (data && data.title) title = data.title;
-      } catch (e) {}
-      richHistory = richHistory.filter(item => item.id !== id);
-      richHistory.unshift({ id, title });
-      if (richHistory.length > 12) richHistory.pop();
-      localStorage.setItem('kawitube_rich_history', JSON.stringify(richHistory));
-      renderRichCards();
-    }
-  };
-
-  function renderRichCards() {
-    listEl.innerHTML = '';
-    richHistory.forEach(item => {
-      const card = document.createElement('div');
-      card.className = 'kawi-card';
-      card.innerHTML = `
-        <img src="https://ytimg.com{item.id}/mqdefault.jpg" alt="">
-        <div class="kawi-card-title">${item.title}</div>
-        <span class="kawi-card-del" title="Удалить">×</span>
-      `;
-      card.onclick = () => window.playRichYT(item.id, false);
-      card.querySelector('.kawi-card-del').onclick = (e) => {
-        e.stopPropagation();
-        richHistory = richHistory.filter(x => x.id !== item.id);
-        localStorage.setItem('kawitube_rich_history', JSON.stringify(richHistory));
-        renderRichCards();
-      };
-      listEl.appendChild(card);
-    });
-  }
-
-  const inp = document.getElementById('kawi-yt-input');
-  const goBtn = document.getElementById('kawi-yt-go');
-  const launch = () => {
-    const m = inp.value.trim().match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-    if (m) { inp.value = ''; window.playRichYT(m[1], true); }
-  };
-  goBtn.onclick = launch;
-  inp.onkeydown = (e) => { if (e.key === 'Enter') launch(); };
-  renderRichCards();
-});
-</script>
-<script>
-window.addEventListener('load', () => {
-  // 1. Стена комментов с баллончиком
-  const cBox = document.createElement('div');
-  cBox.id = 'kawi-comments-box';
-  cBox.innerHTML = `
-    <div style="color:#ff1493; font-weight:bold; font-size:13px;">СТЕНА КОММЕНТОВ И ГРАФФИТИ (KAWI WALL)</div>
-    <div style="display:flex; gap:8px; margin-top:8px;">
-      <input id="kawi-comm-text" type="text" placeholder="Напиши коммент или нарисуй граффити ниже..." style="flex:1; background:#0d0d10; border:1px solid #444; color:#fff; padding:7px 10px; border-radius:4px; font-family:monospace;">
-      <button class="kawi-btn" id="kawi-comm-send">ОТПРАВИТЬ</button>
-    </div>
-    <div class="kawi-tools">
-      <span style="font-size:11px; color:#aaa;">Баллончик:</span>
-      <div class="kawi-color-dot" style="background:#ff1493;" data-col="#ff1493"></div>
-      <div class="kawi-color-dot" style="background:#00e5ff;" data-col="#00e5ff"></div>
-      <div class="kawi-color-dot" style="background:#39ff14;" data-col="#39ff14"></div>
-      <div class="kawi-color-dot" style="background:#ffffff;" data-col="#ffffff"></div>
-      <div class="kawi-color-dot" style="background:#ff1744;" data-col="#ff1744"></div>
-      <button class="kawi-btn" id="kawi-pad-clear" style="padding:3px 8px; font-size:11px;">ОЧИСТИТЬ ХОЛСТ</button>
-    </div>
-    <canvas id="kawi-graffiti-pad" width="420" height="120"></canvas>
-    <div id="kawi-comm-feed"></div>
-  `;
-  document.body.appendChild(cBox);
-
-  const pad = document.getElementById('kawi-graffiti-pad');
-  const pCtx = pad.getContext('2d');
-  let drawing = false, brushColor = '#ff1493', hasDrawn = false;
-
-  cBox.querySelectorAll('.kawi-color-dot').forEach(dot => {
-    dot.onclick = () => { brushColor = dot.dataset.col; };
-  });
-  document.getElementById('kawi-pad-clear').onclick = () => {
-    pCtx.clearRect(0, 0, pad.width, pad.height);
-    hasDrawn = false;
-  };
-
-  function getPos(e) {
-    const r = pad.getBoundingClientRect();
-    const cx = e.touches ? e.touches[0].clientX : e.clientX;
-    const cy = e.touches ? e.touches[0].clientY : e.clientY;
-    return { x: cx - r.left, y: cy - r.top };
-  }
-  pad.onmousedown = pad.ontouchstart = (e) => { drawing = true; hasDrawn = true; const p = getPos(e); pCtx.beginPath(); pCtx.moveTo(p.x, p.y); };
-  pad.onmousemove = pad.ontouchmove = (e) => {
-    if (!drawing) return;
-    const p = getPos(e);
-    pCtx.strokeStyle = brushColor; pCtx.lineWidth = 3; pCtx.lineCap = 'round';
-    pCtx.lineTo(p.x, p.y); pCtx.stroke();
-  };
-  window.addEventListener('mouseup', () => drawing = false);
-  window.addEventListener('touchend', () => drawing = false);
-
-  let savedPosts = JSON.parse(localStorage.getItem('kawitube_posts') || '[]');
-  function renderPosts() {
-    const feed = document.getElementById('kawi-comm-feed');
-    feed.innerHTML = '';
-    savedPosts.forEach((post, idx) => {
-      const div = document.createElement('div');
-      div.className = 'kawi-comment-post';
-      div.innerHTML = `
-        <div style="display:flex; justify-content:space-between; font-size:11px; color:#ff1493;">
-          <span>@kawimashi // ${post.time}</span>
-          <span style="cursor:pointer; color:#ff4d4d;" data-del="${idx}">[удалить]</span>
-        </div>
-        ${post.text ? `<div style="margin-top:4px; font-size:13px;">${post.text}</div>` : ''}
-        ${post.img ? `<img src="${post.img}">` : ''}
-      `;
-      div.querySelector('[data-del]').onclick = () => {
-        savedPosts.splice(idx, 1);
-        localStorage.setItem('kawitube_posts', JSON.stringify(savedPosts));
-        renderPosts();
-      };
-      feed.appendChild(div);
-    });
-  }
-
-  document.getElementById('kawi-comm-send').onclick = () => {
-    const txt = document.getElementById('kawi-comm-text').value.trim();
-    if (!txt && !hasDrawn) return;
-    const imgData = hasDrawn ? pad.toDataURL('image/png') : null;
-    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    savedPosts.unshift({ text: txt, img: imgData, time: now });
-    localStorage.setItem('kawitube_posts', JSON.stringify(savedPosts));
-    document.getElementById('kawi-comm-text').value = '';
-    pCtx.clearRect(0, 0, pad.width, pad.height);
-    hasDrawn = false;
-    renderPosts();
-  };
-  renderPosts();
-
-  // 2. Режим Босса (Паника на клавишу B) + Матрица (kawi) + Горячие клавиши
-  const boss = document.createElement('div');
-  boss.id = 'kawi-boss-screen';
-  boss.innerHTML = `
-    <h2 style="margin-top:0; color:#1a73e8;">Электронный дневник — Геометрия (7 класс)</h2>
-    <p><b>Тема урока:</b> Длина окружности и площадь круга. Формулы: C = 2πR, S = πR².</p>
-    <table border="1" cellpadding="8" cellspacing="0" style="border-collapse:collapse; width:100%; background:#fff;">
-      <tr style="background:#e8eaed;"><th>№</th><th>Задание</th><th>Статус</th></tr>
-      <tr><td>1</td><td>Вычислить диаметр окружности, если C = 31,4 см (π ≈ 3,14)</td><td>Выполнено (D = 10 см)</td></tr>
-      <tr><td>2</td><td>Повторить параграф 24, стр. 112</td><td>В процессе</td></tr>
-    </table>
-    <p style="color:#666; font-size:12px; margin-top:20px;">Нажми клавишу <b>B</b>, чтобы вернуться обратно.</p>
-  `;
-  document.body.appendChild(boss);
-
-  const mCanvas = document.createElement('canvas');
-  mCanvas.id = 'kawi-matrix-canvas';
-  document.body.appendChild(mCanvas);
-  const mCtx = mCanvas.getContext('2d');
-  let matrixActive = false, matrixTimer = null, secretBuffer = '';
-
-  function toggleMatrix() {
-    matrixActive = !matrixActive;
-    mCanvas.style.display = matrixActive ? 'block' : 'none';
-    document.body.classList.toggle('kawi-glitch-shake', matrixActive);
-    if (matrixActive) {
-      mCanvas.width = window.innerWidth; mCanvas.height = window.innerHeight;
-      const cols = Math.floor(mCanvas.width / 16);
-      const drops = Array(cols).fill(1);
-      matrixTimer = setInterval(() => {
-        mCtx.fillStyle = 'rgba(0, 0, 0, 0.08)';
-        mCtx.fillRect(0, 0, mCanvas.width, mCanvas.height);
-        mCtx.fillStyle = '#ff1493';
-        mCtx.font = '15px monospace';
-        for (let i = 0; i < drops.length; i++) {
-          const ch = 'KAWI66601'[Math.floor(Math.random() * 9)];
-          mCtx.fillText(ch, i * 16, drops[i] * 16);
-          if (drops[i] * 16 > mCanvas.height && Math.random() > 0.975) drops[i] = 0;
-          drops[i]++;
-        }
-      }, 45);
-    } else {
-      clearInterval(matrixTimer);
-    }
-  }
-
-  const themes = ['', 'theme-bw', 'theme-vintage', 'theme-chill'];
-  let tIdx = 0;
-
-  window.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-
-    secretBuffer = (secretBuffer + e.key.toLowerCase()).slice(-4);
-    if (secretBuffer === 'kawi') { toggleMatrix(); secretBuffer = ''; }
-
-    if (e.key.toLowerCase() === 'b' || e.key === 'и') {
-      const isBoss = boss.classList.toggle('active');
-      const v = document.querySelector('video');
-      if (isBoss && v) v.pause();
-    }
-    if (e.key === '/') {
-      e.preventDefault();
-      const inp = document.getElementById('kawi-yt-input');
-      if (inp) inp.focus();
-    }
-    if (e.key.toLowerCase() === 'c' || e.key === 'с') {
-      const cBtn = document.querySelector('#kawi-cinema-row button');
-      if (cBtn) cBtn.click();
-    }
-    if (e.key.toLowerCase() === 't' || e.key === 'е') {
-      tIdx = (tIdx + 1) % themes.length;
-      document.documentElement.className = themes[tIdx];
-    }
-  });
 });
 </script>
