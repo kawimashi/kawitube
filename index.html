@@ -1377,5 +1377,73 @@ document.addEventListener('DOMContentLoaded', () => {
   dim.onclick = () => toggleRelax(false);
 });
 </script>
+<style>
+  #kawi-super-neon {
+    position: fixed;
+    border-radius: 16px;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 99993 !important;
+    filter: blur(42px);
+    background: linear-gradient(45deg, #ff1493, #7928ca, #00d2ff, #ff1493);
+    background-size: 300% 300%;
+    animation: kawiSuperFlow 8s ease infinite;
+    transition: opacity 0.5s ease;
+  }
+  body.relax-on #kawi-super-neon {
+    opacity: 0.85 !important;
+  }
+  @keyframes kawiSuperFlow {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+  .kawi-un-dimmed {
+    position: relative !important;
+    z-index: 99996 !important;
+  }
+</style>
+
+<script>
+window.addEventListener('load', () => {
+  const neon = document.createElement('div');
+  neon.id = 'kawi-super-neon';
+  document.body.appendChild(neon);
+
+  let timer = null;
+
+  function syncPlayerAndNeon() {
+    // Ищем видимый плеер (iframe или video)
+    const all = Array.from(document.querySelectorAll('iframe, video'));
+    const player = all.find(el => el.offsetWidth > 200 && el.offsetHeight > 120) || all[0];
+    if (!player) return;
+
+    // Поднимаем сам плеер и его ближайшую обёртку над тёмным фоном
+    player.classList.add('kawi-un-dimmed');
+    if (player.parentElement && player.parentElement !== document.body) {
+      player.parentElement.classList.add('kawi-un-dimmed');
+    }
+
+    const r = player.getBoundingClientRect();
+    neon.style.left = (r.left - 16) + 'px';
+    neon.style.top = (r.top - 16) + 'px';
+    neon.style.width = (r.width + 32) + 'px';
+    neon.style.height = (r.height + 32) + 'px';
+  }
+
+  // Следим за переключением класса relax-on на body (работает с твоей текущей кнопкой!)
+  const obs = new MutationObserver(() => {
+    const isOn = document.body.classList.contains('relax-on');
+    if (isOn) {
+      syncPlayerAndNeon();
+      timer = setInterval(syncPlayerAndNeon, 120);
+    } else {
+      clearInterval(timer);
+      document.querySelectorAll('.kawi-un-dimmed').forEach(el => el.classList.remove('kawi-un-dimmed'));
+    }
+  });
+  obs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+});
+</script>
 </body>
 </html>
