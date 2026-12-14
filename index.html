@@ -1173,8 +1173,8 @@ document.addEventListener('keydown', (e) => {
 <style>
   #kawi-yt-hub { display: none !important; }
 </style>
+</style>
 <style>
-  /* Затемнение всего сайта вокруг видео */
   #kawi-relax-dim {
     position: fixed;
     inset: 0;
@@ -1189,141 +1189,117 @@ document.addEventListener('keydown', (e) => {
     pointer-events: auto;
   }
 
-  /* Контейнер видео поверх темноты */
-  .kawi-relax-wrap {
-    position: relative;
-    display: block;
-    width: 100%;
-    transition: z-index 0.1s;
-  }
-  body.relax-on .kawi-relax-wrap {
+  .kawi-relax-active-player {
+    position: relative !important;
     z-index: 9500 !important;
+    transition: box-shadow 0.8s ease;
   }
 
-  /* Живой плавный неон под цвет кадров видео */
+  /* Если видео через iframe — мягкий неон вокруг рамки */
+  body.relax-on iframe.kawi-relax-active-player {
+    box-shadow: 0 0 85px 15px rgba(255, 20, 147, 0.45) !important;
+  }
+
+  /* Живой неон из кадров для <video> */
   #kawi-relax-glow {
-    position: absolute;
-    inset: -32px;
-    width: calc(100% + 64px);
-    height: calc(100% + 64px);
+    position: fixed;
     filter: blur(65px) saturate(165%) brightness(1.15);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.8s ease;
-    z-index: -1;
+    z-index: 9400;
     border-radius: 24px;
   }
   body.relax-on #kawi-relax-glow {
     opacity: 0.95;
   }
 
-  /* Кнопка "расслабься" всегда поверх темноты */
-  #kawi-relax-row {
-    position: relative;
-    z-index: 9600 !important;
-    margin-top: 12px;
-    display: flex;
-    justify-content: flex-end;
-  }
+  /* Кнопка в правом нижнем углу — всегда видна */
   #kawi-relax-btn {
-    background: #1f1f26;
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 99998 !important;
+    background: #141418;
     color: #ffffff;
     border: 1px solid #ff1493;
-    padding: 8px 18px;
+    padding: 9px 18px;
     font-family: monospace;
     font-size: 13px;
     font-weight: bold;
-    letter-spacing: 1px;
     cursor: pointer;
     border-radius: 6px;
     transition: all 0.4s ease;
   }
-  #kawi-relax-btn:hover {
-    border-color: #ffffff;
-  }
 
-  /* Когда режим включен: кнопка фулл черная, без рамки, только белая надпись */
+  /* При включении: фулл черная кнопка без рамок, только белая светящаяся надпись */
   body.relax-on #kawi-relax-btn {
     background: #000000 !important;
     color: #ffffff !important;
-    border-color: transparent !important;
+    border: none !important;
     box-shadow: none !important;
-    text-shadow: 0 0 8px rgba(255, 255, 255, 0.65);
+    text-shadow: 0 0 8px rgba(255, 255, 255, 0.75);
   }
 </style>
 
 <script>
 (function() {
-  function initRelaxMode() {
-    // Удаляем старую кнопку кинотеатра, если осталась
-    const oldRow = document.getElementById('kawi-cinema-row');
-    if (oldRow) oldRow.remove();
-    const oldDim = document.getElementById('kawi-cinema-dim');
-    if (oldDim) oldDim.remove();
+  const dim = document.createElement('div');
+  dim.id = 'kawi-relax-dim';
+  document.body.appendChild(dim);
 
-    if (document.getElementById('kawi-relax-btn')) return;
-    const vid = document.querySelector('video');
-    if (!vid) return;
+  const glow = document.createElement('canvas');
+  glow.id = 'kawi-relax-glow';
+  glow.width = 16;
+  glow.height = 9;
+  document.body.appendChild(glow);
+  const gCtx = glow.getContext('2d');
 
-    // Слой затемнения всего экрана
-    const dim = document.createElement('div');
-    dim.id = 'kawi-relax-dim';
-    document.body.appendChild(dim);
+  const btn = document.createElement('button');
+  btn.id = 'kawi-relax-btn';
+  btn.textContent = 'расслабься';
+  document.body.appendChild(btn);
 
-    // Оборачиваем видео и подкладываем мягкий Ambilight-канвас
-    let wrap = vid.closest('.kawi-ambilight-wrap') || vid.closest('.kawi-relax-wrap');
-    if (!wrap) {
-      wrap = document.createElement('div');
-      vid.parentNode.insertBefore(wrap, vid);
-      wrap.appendChild(vid);
-    }
-    wrap.classList.add('kawi-relax-wrap');
+  let relaxOn = false;
+  let timer = null;
 
-    const oldGlow = document.getElementById('kawi-ambilight-glow');
-    if (oldGlow) oldGlow.remove();
-
-    const glow = document.createElement('canvas');
-    glow.id = 'kawi-relax-glow';
-    glow.width = 16;
-    glow.height = 9;
-    wrap.insertBefore(glow, vid);
-    const gCtx = glow.getContext('2d');
-
-    // Кнопка "расслабься" прямо под видео
-    const row = document.createElement('div');
-    row.id = 'kawi-relax-row';
-    const btn = document.createElement('button');
-    btn.id = 'kawi-relax-btn';
-    btn.textContent = 'расслабься';
-    row.appendChild(btn);
-    wrap.parentNode.insertBefore(row, wrap.nextSibling);
-
-    let relaxActive = false;
-    let glowTimer = null;
-
-    function toggleRelax(force) {
-      relaxActive = (typeof force === 'boolean') ? force : !relaxActive;
-      document.body.classList.toggle('relax-on', relaxActive);
-
-      if (relaxActive) {
-        // Сразу считываем первый кадр и запускаем плавное обновление
-        try { gCtx.drawImage(vid, 0, 0, 16, 9); } catch (e) {}
-        glowTimer = setInterval(() => {
-          if (!vid.paused && !vid.ended) {
-            try { gCtx.drawImage(vid, 0, 0, 16, 9); } catch (e) {}
-          }
-        }, 70);
-      } else {
-        clearInterval(glowTimer);
-      }
-    }
-
-    btn.onclick = () => toggleRelax();
-    dim.onclick = () => toggleRelax(false);
+  function syncGlowPosition(el) {
+    const r = el.getBoundingClientRect();
+    glow.style.left = (r.left - 28) + 'px';
+    glow.style.top = (r.top - 28) + 'px';
+    glow.style.width = (r.width + 56) + 'px';
+    glow.style.height = (r.height + 56) + 'px';
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initRelaxMode);
-  else initRelaxMode();
+  function setRelax(state) {
+    relaxOn = (typeof state === 'boolean') ? state : !relaxOn;
+    document.body.classList.toggle('relax-on', relaxOn);
+
+    const vid = document.querySelector('video');
+    const ifr = document.querySelector('iframe');
+    const target = (vid && vid.offsetParent !== null) ? vid : ifr;
+
+    document.querySelectorAll('.kawi-relax-active-player').forEach(el => el.classList.remove('kawi-relax-active-player'));
+
+    if (relaxOn && target) {
+      target.classList.add('kawi-relax-active-player');
+      if (target.tagName === 'VIDEO') {
+        syncGlowPosition(target);
+        try { gCtx.drawImage(target, 0, 0, 16, 9); } catch (e) {}
+        timer = setInterval(() => {
+          syncGlowPosition(target);
+          if (!target.paused && !target.ended) {
+            try { gCtx.drawImage(target, 0, 0, 16, 9); } catch (e) {}
+          }
+        }, 70);
+      }
+    } else {
+      clearInterval(timer);
+    }
+  }
+
+  btn.onclick = () => setRelax();
+  dim.onclick = () => setRelax(false);
 })();
 </script>
 </body>
