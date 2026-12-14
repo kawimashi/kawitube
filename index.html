@@ -1170,518 +1170,161 @@ document.addEventListener('keydown', (e) => {
 });
 
 </script>
-</body>
-</html>
-<script>
-let audioCtx = null, sourceNode = null, bassFilter = null, distortion = null;
-
-function getVid() {
-  return document.getElementById('player') || document.querySelector('video');
-}
-
-function initAudio(vid) {
-  if (audioCtx || !vid) return;
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    audioCtx = new AC();
-    sourceNode = audioCtx.createMediaElementSource(vid);
-
-    bassFilter = audioCtx.createBiquadFilter();
-    bassFilter.type = 'lowshelf';
-    bassFilter.frequency.value = 110;
-    bassFilter.gain.value = 0;
-
-    distortion = audioCtx.createWaveShaper();
-    distortion.curve = makeDistortionCurve(0);
-
-    sourceNode.connect(bassFilter);
-    bassFilter.connect(distortion);
-    distortion.connect(audioCtx.destination);
-  } catch (e) {
-    console.warn('WebAudio заблокирован браузером, работают скорость и темы:', e);
-    audioCtx = null;
-  }
-}
-
-function makeDistortionCurve(amount) {
-  const n = 44100, curve = new Float32Array(n);
-  for (let i = 0; i < n; ++i) {
-    const x = i * 2 / n - 1;
-    curve[i] = amount === 0 ? x : ((3 + amount) * x * 20 * (Math.PI / 180)) / (Math.PI + amount * Math.abs(x));
-  }
-  return curve;
-}
-
-function setAudioPreset(mode, btn) {
-  const vid = getVid();
-  if (!vid) {
-    alert('На странице не найден тег <video>!');
-    return;
-  }
-
-  document.querySelectorAll('.kawi-bar .kawi-btn').forEach((b, idx) => {
-    if (idx < 6) b.classList.remove('active');
-  });
-  btn.classList.add('active');
-
-  // Применяем скорость и питч (работает вообще для любого видео!)
-  vid.playbackRate = 1.0;
-  if ('preservesPitch' in vid) vid.preservesPitch = true;
-  if ('mozPreservesPitch' in vid) vid.mozPreservesPitch = true;
-  if ('webkitPreservesPitch' in vid) vid.webkitPreservesPitch = true;
-
-  if (mode === 'nightcore') {
-    if ('preservesPitch' in vid) vid.preservesPitch = false;
-    if ('webkitPreservesPitch' in vid) vid.webkitPreservesPitch = false;
-    vid.playbackRate = 1.28;
-  } else if (mode === 'slowed') {
-    if ('preservesPitch' in vid) vid.preservesPitch = false;
-    if ('webkitPreservesPitch' in vid) vid.webkitPreservesPitch = false;
-    vid.playbackRate = 0.82;
-  } else if (mode === 'speedup') {
-    if ('preservesPitch' in vid) vid.preservesPitch = false;
-    if ('webkitPreservesPitch' in vid) vid.webkitPreservesPitch = false;
-    vid.playbackRate = 1.18;
-  }
-
-  // Подключаем басс-буст и перегруз (если видео с твоего сервера)
-  initAudio(vid);
-  if (audioCtx) {
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    bassFilter.gain.value = 0;
-    distortion.curve = makeDistortionCurve(0);
-    if (mode === 'bass') bassFilter.gain.value = 18;
-    if (mode === 'earrape') {
-      bassFilter.gain.value = 26;
-      distortion.curve = makeDistortionCurve(85);
-    }
-  }
-}
-
-function setTheme(themeClass, btn) {
-  document.body.classList.remove('theme-bw', 'theme-vintage', 'theme-chill');
-  if (themeClass) document.body.classList.add(themeClass);
-
-  document.querySelectorAll('.kawi-bar .kawi-btn').forEach((b, idx) => {
-    if (idx >= 6) b.classList.remove('active');
-  });
-  btn.classList.add('active');
-}
-</script>
 <style>
- 
-
-      initWebAudio(vid);
-      if (audioCtx) {
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        bassFilter.gain.value = (mode === 'bass') ? 18 : (mode === 'earrape' ? 26 : 0);
-        distortion.curve = makeCurve(mode === 'earrape' ? 85 : 0);
-      }
-    };
-  });
-
-  bar.querySelectorAll('[data-theme]').forEach(btn => {
-    btn.onclick = () => {
-      bar.querySelectorAll('[data-theme]').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      document.documentElement.className = btn.dataset.theme;
-    };
-  });
-});
-</script>
-<script>
-window.addEventListener('load', () => {
-  const vid = document.querySelector('video');
-  const ifr = document.querySelector('iframe');
-
-  if (vid && !vid.crossOrigin) {
-    // Разрешаем браузеру обрабатывать звук и скорость этого <video>
-    const t = vid.currentTime;
-    const playing = !vid.paused;
-    vid.crossOrigin = 'anonymous';
-    vid.load();
-    vid.currentTime = t;
-    if (playing) vid.play();
-  } else if (!vid && ifr) {
-    // Если плеер вставлен через <iframe> (YouTube/VK), браузер блокирует изменение звука снаружи
-    const bar = document.querySelector('.kawi-bar');
-    if (bar) {
-      const warn = document.createElement('div');
-      warn.style.cssText = 'width:100%; color:#ff69b4; font-size:11px; margin-top:4px;';
-      warn.textContent = '⚠ Видео через iframe (YouTube/VK): для Bass Boost и Nightcore загрузи .mp4 файл напрямую в тег <video>!';
-      bar.appendChild(warn);
-    }
-  }
-});
-</script>
+  #kawi-yt-hub { display: none !important; }
+</style>
 <style>
-  #kawi-cinema-dim {
-    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88);
-    opacity: 0; pointer-events: none; transition: opacity 0.45s ease; z-index: 9000;
+  /* Затемнение всего сайта вокруг видео */
+  #kawi-relax-dim {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.94);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+    z-index: 9000;
   }
-  body.cinema-on #kawi-cinema-dim { opacity: 1; pointer-events: auto; }
-  .kawi-ambilight-wrap { position: relative; display: inline-block; width: 100%; }
-  body.cinema-on .kawi-ambilight-wrap,
-  body.cinema-on .kawi-bar { position: relative; z-index: 9500 !important; }
-  #kawi-ambilight-glow {
-    position: absolute; inset: -18px; width: calc(100% + 36px); height: calc(100% + 36px);
-    filter: blur(42px) saturate(180%) brightness(1.25);
-    opacity: 0; pointer-events: none; transition: opacity 0.5s ease; z-index: -1; border-radius: 16px;
+  body.relax-on #kawi-relax-dim {
+    opacity: 1;
+    pointer-events: auto;
   }
-  body.cinema-on #kawi-ambilight-glow { opacity: 0.92; }
+
+  /* Контейнер видео поверх темноты */
+  .kawi-relax-wrap {
+    position: relative;
+    display: block;
+    width: 100%;
+    transition: z-index 0.1s;
+  }
+  body.relax-on .kawi-relax-wrap {
+    z-index: 9500 !important;
+  }
+
+  /* Живой плавный неон под цвет кадров видео */
+  #kawi-relax-glow {
+    position: absolute;
+    inset: -32px;
+    width: calc(100% + 64px);
+    height: calc(100% + 64px);
+    filter: blur(65px) saturate(165%) brightness(1.15);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.8s ease;
+    z-index: -1;
+    border-radius: 24px;
+  }
+  body.relax-on #kawi-relax-glow {
+    opacity: 0.95;
+  }
+
+  /* Кнопка "расслабься" всегда поверх темноты */
+  #kawi-relax-row {
+    position: relative;
+    z-index: 9600 !important;
+    margin-top: 12px;
+    display: flex;
+    justify-content: flex-end;
+  }
+  #kawi-relax-btn {
+    background: #1f1f26;
+    color: #ffffff;
+    border: 1px solid #ff1493;
+    padding: 8px 18px;
+    font-family: monospace;
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.4s ease;
+  }
+  #kawi-relax-btn:hover {
+    border-color: #ffffff;
+  }
+
+  /* Когда режим включен: кнопка фулл черная, без рамки, только белая надпись */
+  body.relax-on #kawi-relax-btn {
+    background: #000000 !important;
+    color: #ffffff !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    text-shadow: 0 0 8px rgba(255, 255, 255, 0.65);
+  }
 </style>
 
 <script>
-window.addEventListener('load', () => {
-  const vid = document.querySelector('video');
-  const bar = document.querySelector('.kawi-bar');
-  if (!vid || !bar) return;
+(function() {
+  function initRelaxMode() {
+    // Удаляем старую кнопку кинотеатра, если осталась
+    const oldRow = document.getElementById('kawi-cinema-row');
+    if (oldRow) oldRow.remove();
+    const oldDim = document.getElementById('kawi-cinema-dim');
+    if (oldDim) oldDim.remove();
 
-  // Затемнение всего фона вокруг плеера (клик по темноте выключает кинотеатр)
-  const dim = document.createElement('div');
-  dim.id = 'kawi-cinema-dim';
-  dim.onclick = () => toggleCinema(false);
-  document.body.appendChild(dim);
-
-  // Оборачиваем видео и ставим под него живой размытый канвас подсветки
-  const wrap = document.createElement('div');
-  wrap.className = 'kawi-ambilight-wrap';
-  vid.parentNode.insertBefore(wrap, vid);
-  wrap.appendChild(vid);
-
-  const glowCanvas = document.createElement('canvas');
-  glowCanvas.id = 'kawi-ambilight-glow';
-  glowCanvas.width = 32;
-  glowCanvas.height = 18;
-  wrap.insertBefore(glowCanvas, vid);
-  const gCtx = glowCanvas.getContext('2d');
-
-  // Добавляем кнопку CINEMA в твою панель инструментов
-  const sep = document.createElement('div');
-  sep.className = 'kawi-sep';
-  bar.appendChild(sep);
-
-  const cinemaBtn = document.createElement('button');
-  cinemaBtn.className = 'kawi-btn';
-  cinemaBtn.textContent = 'CINEMA (AMBILIGHT)';
-  bar.appendChild(cinemaBtn);
-
-  let cinemaActive = false;
-  let glowTimer = null;
-
-  function toggleCinema(forceState) {
-    cinemaActive = (typeof forceState === 'boolean') ? forceState : !cinemaActive;
-    document.body.classList.toggle('cinema-on', cinemaActive);
-    cinemaBtn.classList.toggle('active', cinemaActive);
-
-    if (cinemaActive) {
-      glowTimer = setInterval(() => {
-        if (!vid.paused && !vid.ended) {
-          try { gCtx.drawImage(vid, 0, 0, glowCanvas.width, glowCanvas.height); } catch (e) {}
-        }
-      }, 65);
-    } else {
-      clearInterval(glowTimer);
-    }
-  }
-
-  cinemaBtn.onclick = () => toggleCinema();
-});
-</script>
-<script>
-setTimeout(() => {
-  const bar = document.querySelector('.kawi-bar');
-  const vid = document.querySelector('video');
-  if (!bar || !vid || bar.querySelector('[data-cinema]')) return;
-
-  const sep = document.createElement('div');
-  sep.className = 'kawi-sep';
-  bar.appendChild(sep);
-
-  const btn = document.createElement('button');
-  btn.className = 'kawi-btn';
-  btn.dataset.cinema = '1';
-  btn.textContent = 'CINEMA (AMBILIGHT)';
-  bar.appendChild(btn);
-
-  let dim = document.getElementById('kawi-cinema-dim');
-  if (!dim) {
-    dim = document.createElement('div');
-    dim.id = 'kawi-cinema-dim';
-    document.body.appendChild(dim);
-  }
-
-  let wrap = vid.closest('.kawi-ambilight-wrap');
-  if (!wrap) {
-    wrap = document.createElement('div');
-    wrap.className = 'kawi-ambilight-wrap';
-    vid.parentNode.insertBefore(wrap, vid);
-    wrap.appendChild(vid);
-  }
-
-  let glow = document.getElementById('kawi-ambilight-glow');
-  if (!glow) {
-    glow = document.createElement('canvas');
-    glow.id = 'kawi-ambilight-glow';
-    glow.width = 32;
-    glow.height = 18;
-    wrap.insertBefore(glow, vid);
-  }
-  const gCtx = glow.getContext('2d');
-
-  let active = false, timer = null;
-  function setCinema(state) {
-    active = state;
-    document.body.classList.toggle('cinema-on', active);
-    btn.classList.toggle('active', active);
-    if (active) {
-      timer = setInterval(() => {
-        if (!vid.paused && !vid.ended) {
-          try { gCtx.drawImage(vid, 0, 0, 32, 18); } catch (e) {}
-        }
-      }, 65);
-    } else {
-      clearInterval(timer);
-    }
-  }
-
-  dim.onclick = () => setCinema(false);
-  btn.onclick = () => setCinema(!active);
-}, 500);
-</script>
-<style>
-  /* Темы оформления */
-  html.theme-bw { filter: grayscale(100%) contrast(120%); }
-  html.theme-vintage { filter: sepia(50%) contrast(95%) brightness(92%); }
-  html.theme-chill { filter: hue-rotate(25deg) saturate(120%); }
-
-  /* Боковая вкладка "Темы" слева */
-  #kawi-side-themes {
-    position: fixed; left: 0; top: 50%; transform: translateY(-50%);
-    z-index: 9800; display: flex; align-items: center; font-family: monospace;
-  }
-  #kawi-side-toggle {
-    background: #141418; color: #ff1493; border: 2px solid #ff1493; border-left: none;
-    padding: 12px 8px; writing-mode: vertical-rl; text-orientation: upright;
-    font-weight: bold; cursor: pointer; border-radius: 0 8px 8px 0; letter-spacing: 2px;
-  }
-  #kawi-side-drawer {
-    background: #141418; border: 2px solid #ff1493; border-left: none;
-    padding: 10px; display: none; flex-direction: column; gap: 6px;
-    border-radius: 0 8px 8px 0; box-shadow: 4px 0 20px rgba(0,0,0,0.8);
-  }
-  #kawi-side-themes.open #kawi-side-drawer { display: flex; }
-
-  .kawi-btn {
-    background: #1f1f26; color: #fff; border: 1px solid #444;
-    padding: 7px 14px; cursor: pointer; font-weight: bold; font-family: monospace;
-  }
-  .kawi-btn:hover { border-color: #ff1493; color: #ff1493; }
-  .kawi-btn.active { background: #ff1493; color: #000; border-color: #ff1493; }
-
-  /* Режим Кинотеатр + Ambilight */
-  #kawi-cinema-dim {
-    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.9);
-    opacity: 0; pointer-events: none; transition: opacity 0.4s ease; z-index: 9000;
-  }
-  body.cinema-on #kawi-cinema-dim { opacity: 1; pointer-events: auto; }
-  .kawi-ambilight-wrap { position: relative; display: block; width: 100%; }
-  body.cinema-on .kawi-ambilight-wrap,
-  body.cinema-on #kawi-cinema-row { position: relative; z-index: 9500 !important; }
-  #kawi-ambilight-glow {
-    position: absolute; inset: -16px; width: calc(100% + 32px); height: calc(100% + 32px);
-    filter: blur(40px) saturate(180%) brightness(1.25);
-    opacity: 0; pointer-events: none; transition: opacity 0.5s ease; z-index: -1; border-radius: 14px;
-  }
-  body.cinema-on #kawi-ambilight-glow { opacity: 0.92; }
-  #kawi-cinema-row { margin-top: 10px; display: flex; justify-content: flex-end; }
-</style>
-
-<script>
-window.addEventListener('DOMContentLoaded', () => {
-  // Удаляем старую верхнюю панель, если она осталась в коде
-  document.querySelectorAll('.kawi-bar').forEach(el => el.remove());
-
-  // 1. Создаем вкладку "Темы" на левой боковой панели
-  const side = document.createElement('div');
-  side.id = 'kawi-side-themes';
-  side.innerHTML = `
-    <div id="kawi-side-drawer">
-      <button class="kawi-btn active" data-theme="">DEFAULT</button>
-      <button class="kawi-btn" data-theme="theme-bw">Ч/Б</button>
-      <button class="kawi-btn" data-theme="theme-vintage">ВИНТАЖ</button>
-      <button class="kawi-btn" data-theme="theme-chill">CHILL</button>
-    </div>
-    <button id="kawi-side-toggle">ТЕМЫ</button>
-  `;
-  document.body.appendChild(side);
-
-  document.getElementById('kawi-side-toggle').onclick = () => side.classList.toggle('open');
-
-  side.querySelectorAll('[data-theme]').forEach(btn => {
-    btn.onclick = () => {
-      side.querySelectorAll('[data-theme]').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      document.documentElement.className = btn.dataset.theme;
-    };
-  });
-
-  // 2. Создаем кнопку Кинотеатр + Ambilight прямо под видео
-  setTimeout(() => {
+    if (document.getElementById('kawi-relax-btn')) return;
     const vid = document.querySelector('video');
     if (!vid) return;
 
+    // Слой затемнения всего экрана
     const dim = document.createElement('div');
-    dim.id = 'kawi-cinema-dim';
+    dim.id = 'kawi-relax-dim';
     document.body.appendChild(dim);
 
-    const wrap = document.createElement('div');
-    wrap.className = 'kawi-ambilight-wrap';
-    vid.parentNode.insertBefore(wrap, vid);
-    wrap.appendChild(vid);
+    // Оборачиваем видео и подкладываем мягкий Ambilight-канвас
+    let wrap = vid.closest('.kawi-ambilight-wrap') || vid.closest('.kawi-relax-wrap');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      vid.parentNode.insertBefore(wrap, vid);
+      wrap.appendChild(vid);
+    }
+    wrap.classList.add('kawi-relax-wrap');
+
+    const oldGlow = document.getElementById('kawi-ambilight-glow');
+    if (oldGlow) oldGlow.remove();
 
     const glow = document.createElement('canvas');
-    glow.id = 'kawi-ambilight-glow';
-    glow.width = 32;
-    glow.height = 18;
+    glow.id = 'kawi-relax-glow';
+    glow.width = 16;
+    glow.height = 9;
     wrap.insertBefore(glow, vid);
     const gCtx = glow.getContext('2d');
 
+    // Кнопка "расслабься" прямо под видео
     const row = document.createElement('div');
-    row.id = 'kawi-cinema-row';
-    const cBtn = document.createElement('button');
-    cBtn.className = 'kawi-btn';
-    cBtn.textContent = 'КИНОТЕАТР (AMBILIGHT)';
-    row.appendChild(cBtn);
+    row.id = 'kawi-relax-row';
+    const btn = document.createElement('button');
+    btn.id = 'kawi-relax-btn';
+    btn.textContent = 'расслабься';
+    row.appendChild(btn);
     wrap.parentNode.insertBefore(row, wrap.nextSibling);
 
-    let active = false, timer = null;
-    function setCinema(state) {
-      active = state;
-      document.body.classList.toggle('cinema-on', active);
-      cBtn.classList.toggle('active', active);
-      if (active) {
-        timer = setInterval(() => {
+    let relaxActive = false;
+    let glowTimer = null;
+
+    function toggleRelax(force) {
+      relaxActive = (typeof force === 'boolean') ? force : !relaxActive;
+      document.body.classList.toggle('relax-on', relaxActive);
+
+      if (relaxActive) {
+        // Сразу считываем первый кадр и запускаем плавное обновление
+        try { gCtx.drawImage(vid, 0, 0, 16, 9); } catch (e) {}
+        glowTimer = setInterval(() => {
           if (!vid.paused && !vid.ended) {
-            try { gCtx.drawImage(vid, 0, 0, 32, 18); } catch (e) {}
+            try { gCtx.drawImage(vid, 0, 0, 16, 9); } catch (e) {}
           }
-        }, 65);
+        }, 70);
       } else {
-        clearInterval(timer);
+        clearInterval(glowTimer);
       }
     }
 
-    dim.onclick = () => setCinema(false);
-    cBtn.onclick = () => setCinema(!active);
-  }, 300);
-});
+    btn.onclick = () => toggleRelax();
+    dim.onclick = () => toggleRelax(false);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initRelaxMode);
+  else initRelaxMode();
+})();
 </script>
-<style>
-  #kawi-yt-hub {
-    background: #141418; border: 2px solid #ff1493; border-radius: 8px;
-    padding: 12px; margin: 14px auto; max-width: 900px; font-family: monospace; color: #fff;
-  }
-  .kawi-yt-row { display: flex; gap: 8px; }
-  #kawi-yt-input {
-    flex: 1; background: #0d0d10; border: 1px solid #444; color: #fff;
-    padding: 8px 12px; border-radius: 4px; font-family: monospace; outline: none;
-  }
-  #kawi-yt-input:focus { border-color: #ff1493; }
-  #kawi-yt-screen {
-    position: relative; width: 100%; aspect-ratio: 16 / 9; margin-top: 12px;
-    background: #000; border-radius: 6px; overflow: hidden; display: none;
-    transition: box-shadow 0.4s ease;
-  }
-  body.cinema-on #kawi-yt-screen {
-    z-index: 9500 !important;
-    box-shadow: 0 0 65px rgba(255, 20, 147, 0.55);
-  }
-  #kawi-yt-screen iframe { width: 100%; height: 100%; border: none; }
-  #kawi-yt-list {
-    display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;
-  }
-  .kawi-saved-item {
-    background: #1f1f26; border: 1px solid #333; padding: 5px 10px;
-    border-radius: 4px; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px;
-  }
-  .kawi-saved-item:hover { border-color: #ff1493; }
-  .kawi-del { color: #ff4d4d; font-weight: bold; margin-left: 4px; }
-</style>
-
-<script>
-window.addEventListener('DOMContentLoaded', () => {
-  const hub = document.createElement('div');
-  hub.id = 'kawi-yt-hub';
-  hub.innerHTML = `
-    <div class="kawi-yt-row">
-      <input id="kawi-yt-input" type="text" placeholder="Вставь ссылку на YouTube (watch, youtu.be, shorts) и жми Enter...">
-      <button class="kawi-btn" id="kawi-yt-go">СМОТРЕТЬ</button>
-    </div>
-    <div id="kawi-yt-screen"></div>
-    <div id="kawi-yt-list"></div>
-  `;
-
-  const mainTarget = document.querySelector('.kawi-ambilight-wrap') || document.querySelector('video') || document.body.firstElementChild;
-  mainTarget.parentNode.insertBefore(hub, mainTarget);
-
-  const input = document.getElementById('kawi-yt-input');
-  const screen = document.getElementById('kawi-yt-screen');
-  const listEl = document.getElementById('kawi-yt-list');
-
-  let savedVideos = JSON.parse(localStorage.getItem('kawitube_history') || '[]');
-
-  function extractYTId(url) {
-    const reg = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
-    const match = url.match(reg);
-    return match ? match[1] : null;
-  }
-
-  function playYT(id, save = true) {
-    const localVid = document.querySelector('.kawi-ambilight-wrap') || document.querySelector('video');
-    if (localVid) localVid.style.display = 'none';
-
-    screen.style.display = 'block';
-    screen.innerHTML = `<iframe src="https://youtube-nocookie.com{id}?autoplay=1&rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
-
-    if (save && !savedVideos.includes(id)) {
-      savedVideos.unshift(id);
-      if (savedVideos.length > 15) savedVideos.pop();
-      localStorage.setItem('kawitube_history', JSON.stringify(savedVideos));
-      renderList();
-    }
-  }
-
-  function renderList() {
-    listEl.innerHTML = '';
-    savedVideos.forEach(id => {
-      const chip = document.createElement('div');
-      chip.className = 'kawi-saved-item';
-      chip.innerHTML = `<span class="kawi-play-lbl">▶ ${id}</span><span class="kawi-del">×</span>`;
-      chip.querySelector('.kawi-play-lbl').onclick = () => playYT(id, false);
-      chip.querySelector('.kawi-del').onclick = (e) => {
-        e.stopPropagation();
-        savedVideos = savedVideos.filter(x => x !== id);
-        localStorage.setItem('kawitube_history', JSON.stringify(savedVideos));
-        renderList();
-      };
-      listEl.appendChild(chip);
-    });
-  }
-
-  function handleInput() {
-    const id = extractYTId(input.value.trim());
-    if (!id) {
-      input.style.borderColor = '#ff1744';
-      return;
-    }
-    input.style.borderColor = '#ff1493';
-    input.value = '';
-    playYT(id, true);
-  }
-
-  document.getElementById('kawi-yt-go').onclick = handleInput;
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleInput(); });
-
-  renderList();
-});
-</script>
+</body>
+</html>
