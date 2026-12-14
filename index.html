@@ -1445,5 +1445,43 @@ window.addEventListener('load', () => {
   obs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
 });
 </script>
+<style>
+  /* Скрываем старый неон, если остался */
+  #kawi-relax-neon, #kawi-super-neon, #kawi-relax-glow {
+    display: none !important;
+  }
+
+  /* Поднимаем цепочку контейнеров плеера строго над тёмным фоном (99990) */
+  .kawi-bright-video {
+    position: relative !important;
+    z-index: 99995 !important;
+    filter: brightness(1.05) !important;
+  }
+</style>
+
+<script>
+window.addEventListener('load', () => {
+  function highlightVideo(active) {
+    document.querySelectorAll('.kawi-bright-video').forEach(el => el.classList.remove('kawi-bright-video'));
+    if (!active) return;
+
+    const all = Array.from(document.querySelectorAll('iframe, video'));
+    const player = all.find(el => el.offsetWidth > 200 && el.offsetHeight > 120) || all[0];
+    if (!player) return;
+
+    // Поднимаем сам плеер и всех его родителей до body поверх затемнения
+    let cur = player;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      cur.classList.add('kawi-bright-video');
+      cur = cur.parentElement;
+    }
+  }
+
+  const obs = new MutationObserver(() => {
+    highlightVideo(document.body.classList.contains('relax-on'));
+  });
+  obs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+});
+</script>
 </body>
 </html>
